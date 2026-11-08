@@ -1,0 +1,48 @@
+USER
+    Fields
+        id
+        Phone Number(Unique cannot be changed)
+        balance
+        Pin Code    
+    Can Transfer Money
+    Can Request Money
+    Can check his/her transaction history
+
+ADMIN
+    Can Reverse a transaction
+    Can Check Everyones Transaction history
+
+Transaction
+    Fields
+        id
+        from_id
+        to_id
+        amount
+        status(Not enough Balance, fields from and to cant be the same,sender limit reached, 
+                amount cannot be 0 or negative)
+        created on
+
+End Points
+    System side
+        Health
+        About
+    USER side
+        Create Account
+        Delete account
+        Transfer money
+        Request money
+    Admin side
+        Reverse a payment, only once, and only within one day
+
+Files to be created
+    Users.json
+    Transactions.json
+    Request.json
+
+Before Tranfer Checklist
+    The Sender Must Have Enough balance
+    Money can't be a floating value
+    Set a Spending Limit
+    Check Pin Before sending Money
+    A user cannot pay himself
+    The amount being sent should be above 0
