@@ -50,3 +50,19 @@ Before Tranfer Checklist
     Check Pin Before sending Money
     A user cannot pay himself
     The amount being sent should be above 0
+
+Before Delete Checklist
+    Check the amount in upi account is 0
+    confirm Pincode and phone Number before Delete
+
+Before Request Checklist
+    if Accept
+        check amount balance before Transfer
+        if amount < balance
+            transfer amount
+        else
+            give error
+    else if Decline
+        add tag Decline 
+    else
+        show pending
