@@ -1,9 +1,9 @@
-USER
+Class USER
     Fields
-        id
+        Id
         Phone Number(Unique cannot be changed)
-        balance
-        Pin Code    
+        Balance
+        Pin Code 
     Can Transfer Money
     Can Request Money
     Can check his/her transaction history
@@ -15,9 +15,9 @@ ADMIN
 Transaction
     Fields
         id
-        from_id
-        to_id
-        amount
+        Transferor Id
+        Transferee Id
+        Amount
         status(Not enough Balance, fields from and to cant be the same,sender limit reached, 
                 amount cannot be 0 or negative)
         created on
@@ -51,18 +51,29 @@ Before Tranfer Checklist
     A user cannot pay himself
     The amount being sent should be above 0
 
+
 Before Delete Checklist
     Check the amount in upi account is 0
     confirm Pincode and phone Number before Delete
 
 Before Request Checklist
+    Default status pending
     if Accept
         check amount balance before Transfer
         if amount < balance
             transfer amount
+            change status to paid
         else
             give error
     else if Decline
-        add tag Decline 
+        change status to Decline 
     else
-        show pending
+        leave as pending
+
+Class Request
+    Fields
+        id
+        Requestor Id
+        Requestee Id
+        Amount
+        Status(Paid/Decline/Pending)
