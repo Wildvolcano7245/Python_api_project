@@ -2,6 +2,7 @@ Class USER
     Fields
         Id
         Phone Number(Unique cannot be changed)
+        Name
         Balance
         Pin Code 
     Can Transfer Money
