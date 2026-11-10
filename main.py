@@ -10,6 +10,7 @@ app = FastAPI(title="UPI ID API", docs_url=None)
 
 dark_mode(app)
 
+MAX_REVERSE = 1
 #STORAGE
 DATA_FOLDER = os.environ.get("UPI_DATA",os.path.dirname(os.path.abspath(__file__)))
 USER_FILE = os.path.join(DATA_FOLDER,"users.json")
@@ -50,6 +51,17 @@ class User(BaseModel):
 @app.get("/health",tags=["system"], summary="server integrity")
 def system_health():
     return {"status":"ok"}
+
+@app.get("/about",tags=["system"],summary="About the API")
+def about_app():
+    return {"About":"TODO"}
+
+def check_role(x_role,allowed):
+
+    if x_role not in ("User","Admin")
+        raise HTTPException(status_code=401,detail="Send the header X-Role with the value User or Admin")
+    if x_role not in allowed:
+        raise HTTPException(status_code=403,detail="The role '"+x_role"'is not allowed to do this")
 
 
 
