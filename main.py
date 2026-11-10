@@ -56,8 +56,9 @@ def system_health():
 def about_app():
     return {"About":"TODO"}
 
-def check_role(x_role,allowed):
+#default functions
 
+def check_role(x_role,allowed):
     if x_role not in ("User","Admin"):
         raise HTTPException(status_code=401,detail="Send the header X-Role with the value User or Admin")
     if x_role not in allowed:
