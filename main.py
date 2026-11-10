@@ -34,16 +34,19 @@ def load_data(path,starter):
     with open(path,"r",encoding="utf-8") as file:
         return json.load(file)
 
-#INITIAL LOAD OF DATA FROM OS 
+#INITIAL LOAD OF DATA FROM OS
+
 User = load_data(USER_FILE,STARTER_USERS)
 transactions = load_data(TRANSACTIONS_FILE,[])
 requests = load_data(REQUEST_FILE,[])
 
 #Base User Model
+
 class User(BaseModel):
     name: str = Field(min_length=1,max_length=100, examples=["Yo"])
     phone_number: int = Field(min_length=10,max_length=10,examples=[9912345678])
     Account_balance: int = Field(min_length =1,max_length=999999,examples=[1223])
+    Upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id"])
     Pin_code: int = Field(min_length =6,max_length=6,examples=[123456])
 
 
@@ -63,6 +66,50 @@ def check_role(x_role,allowed):
         raise HTTPException(status_code=401,detail="Send the header X-Role with the value User or Admin")
     if x_role not in allowed:
         raise HTTPException(status_code=403,detail="The role '"+ x_role+"'is not allowed to do this")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@app.post("/transaction")
+def transaction():
+
+
 
 
 
