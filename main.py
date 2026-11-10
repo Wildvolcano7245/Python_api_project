@@ -3,12 +3,10 @@ import json
 
 
 from fastapi import FastAPI, Header , HTTPException
-from darkui import dark_mode
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="UPI ID API", docs_url=None)
+app = FastAPI(title="UPI ID API")
 
-dark_mode(app)
 
 MAX_REVERSE = 1
 #STORAGE
@@ -19,7 +17,8 @@ REQUEST_FILE = os.path.join(DATA_FOLDER,"requests.json")
 
 #startup data
 STARTER_USERS =[
-                {"id":1,"Name":"Navaneetha","Phone Number":9181478045,"Account Balance":20000,"Upi id":"nnp@iiitb","Pin Code": 1234}
+                {"id":1,"Name":"Navaneetha","Phone Number":9181478045,"Account Balance":20000,"Upi id":"nnp@iiitb","Pin Code": 1234},
+                {"id":2,"Name":"Abhinav","Phone Number":9191931460,"Account Balance":20000,"Upi id":"da@iiitb","Pin Code":5678}
                 ]
 def save_data(path,data):
     with open(path,"w",encoding="utf-8") as file:
@@ -38,22 +37,25 @@ def load_data(path,starter):
 
 #INITIAL LOAD OF DATA FROM OS
 
-User = load_data(USER_FILE,STARTER_USERS)
-transactions = load_data(TRANSACTIONS_FILE,[])
-requests = load_data(REQUEST_FILE,[])
+Users = load_data(USER_FILE,STARTER_USERS)
+Transactions = load_data(TRANSACTIONS_FILE,[])
+Requests = load_data(REQUEST_FILE,[])
 
 #Base User Model
 
 class User(BaseModel):
     name: str = Field(min_length=1,max_length=100, examples=["Yo"])
-    phone_number: int = Field(min_length=10,max_length=10,examples=[9912345678])
-    Account_balance: int = Field(min_length =1,max_length=999999,examples=[1223])
+    phone_number: int = Field(ge=10**9,le=10**10-1,examples=[9912345678])
+    Account_balance: int = Field(ge =0,le=999999,examples=[1223])
     Upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id"])
-    Pin_code: int = Field(min_length =6,max_length=6,examples=[123456])
+    Pin_code: int = Field(ge =1000,le=999999,examples=[123456])
 
-Class User_transaction(BaseModel)
-    From_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id"])
-    To_upi_id: 
+class User_transaction(BaseModel):
+    From_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
+    To_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
+    Transfer_amount: int= Field(ge=0,le=999999,examples=[99999])
+    Pin_code_sender: int= Field(ge=1000,le=999999,examples=[1234])
+
 #System tags
 @app.get("/health",tags=["system"], summary="server integrity")
 def system_health():
@@ -70,6 +72,38 @@ def check_role(x_role,allowed):
         raise HTTPException(status_code=401,detail="Send the header X-Role with the value User or Admin")
     if x_role not in allowed:
         raise HTTPException(status_code=403,detail="The role '"+ x_role+"'is not allowed to do this")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@app.post("/user")
+def add_user(body:User):
+    #check if user already exists
+    for user in Users:
+        if (user["Upi id"] == body.Upi_id) or (user["Phone Number"] == body.phone_number):
+            raise HTTPException(status_code=400,detail="User with this UPI ID already exists")
+    #add user to the list
+    new_user = {
+        "id": len(Users) + 1,
+        "Name": body.name,
+        "Phone Number": body.phone_number,
+        "Account Balance": body.Account_balance,
+        "Upi id": body.Upi_id,
+        "Pin Code": body.Pin_code
+    }
+    Users.append(new_user)
+    save_data(USER_FILE,Users)
+    return new_user
 
 
 
@@ -111,9 +145,32 @@ def check_role(x_role,allowed):
 
 
 @app.post("/transaction/create",tags=["transactions"])
-def transaction():
-
-
+def transaction(body:User_transaction):
+    if body.From_upi_id == body.To_upi_id:
+        raise HTTPException(status_code=400,detail = "cannot transfer money to yourself")
+    for Reciever in Users:
+        if Reciever["Upi id"] == body.To_upi_id:
+            for sender in Users:
+                if sender["Upi id"] == body.From_upi_id:
+                    if sender["Account Balance"]>=body.Transfer_amount:
+                        if sender["Pin Code"]==body.Pin_code_sender:
+                            Reciever["Account Balance"] += body.Transfer_amount  
+                            sender["Account Balance"] -= body.Transfer_amount
+                            save_data(USER_FILE, Users)
+                        else:
+                            raise HTTPException(status_code=400,detail="Incorrect Pin Code")                
+                    else:
+                        raise HTTPException(status_code=400,detail="Not Enough Account Balance")
+                    break
+            else:
+                raise HTTPException(status_code=404,detail="Sender Upi Id not Found")
+            break
+    else:
+        raise HTTPException(status_code=404,detail="Reciever Upi Id not Found")
+    return {"message":"Transaction successfull"}
+ 
+    
+    
     
 
 
