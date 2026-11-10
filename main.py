@@ -18,7 +18,9 @@ TRANSACTIONS_FILE = os.path.join(DATA_FOLDER,"transactions.json")
 REQUEST_FILE = os.path.join(DATA_FOLDER,"requests.json")
 
 #startup data
-STARTER_USERS =[]
+STARTER_USERS =[
+                {"id":1,"Name":"Navaneetha","Phone Number":9181478045,"Account Balance":20000,"Upi id":"nnp@iiitb","Pin Code": 1234}
+                ]
 def save_data(path,data):
     with open(path,"w",encoding="utf-8") as file:
         json.dump(data,file,indent=2,ensure_ascii=False)
@@ -49,7 +51,9 @@ class User(BaseModel):
     Upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id"])
     Pin_code: int = Field(min_length =6,max_length=6,examples=[123456])
 
-
+Class User_transaction(BaseModel)
+    From_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id"])
+    To_upi_id: 
 #System tags
 @app.get("/health",tags=["system"], summary="server integrity")
 def system_health():
@@ -106,8 +110,11 @@ def check_role(x_role,allowed):
 
 
 
-@app.post("/transaction")
+@app.post("/transaction/create",tags=["transactions"])
 def transaction():
+
+
+    
 
 
 
