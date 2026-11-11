@@ -108,8 +108,8 @@ def view_pending_requests(upi_id: str):
 
 
 
-
-@app.post("/user")
+##fix the code later
+@app.post("/user",tags=["Users"])
 def add_user(body:User):
     #check if user already exists
     for user in Users:
@@ -117,7 +117,7 @@ def add_user(body:User):
             raise HTTPException(status_code=400,detail="User with this UPI ID already exists")
     #add user to the list
     new_user = {
-        "id": len(Users) + 1,
+        "id": max([user["id"] for user in Users], default=0) + 1,
         "Name": body.name,
         "Phone Number": body.phone_number,
         "Account Balance": body.Account_balance,
@@ -216,7 +216,7 @@ def transaction(body:User_transaction):
         raise HTTPException(status_code=400,detail="Incorrect Pin Code") 
     return {"message":"Transaction Succesfull"}
 
-@app.delete("/delete/user/{upi_id}",tags=["users"])
+@app.delete("/delete/user/{upi_id}",tags=["Users"])
 def delete_user(upi_id: str, phone_number: int, pin_code: int):
     for user in Users:
         if ((user["Upi id"] == upi_id) and (user["Phone Number"]==phone_number) and (user["Pin Code"]==pin_code)):
