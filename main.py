@@ -27,7 +27,7 @@ def save_data(path,data):
 #LOAD AND SAVE FUNCTIONS   
 def load_data(path,starter):
     if not os.path.exists(path):
-        starting_list =[]
+        starting_list = []
         for item in starter:
             starting_list.append(dict(item))
         save_data(path,starting_list)
@@ -146,28 +146,54 @@ def add_user(body:User):
 
 @app.post("/transaction/create",tags=["transactions"])
 def transaction(body:User_transaction):
+    Reciever_found = False
+    Sender_found = False
+    Enough_Account_Balance = False
+    correct_pin_code = False
+    Transaction_SucessFull = False
     if body.From_upi_id == body.To_upi_id:
         raise HTTPException(status_code=400,detail = "cannot transfer money to yourself")
     for Reciever in Users:
         if Reciever["Upi id"] == body.To_upi_id:
+            Reciever_found = True
             for sender in Users:
                 if sender["Upi id"] == body.From_upi_id:
+                    Sender_found = True
                     if sender["Account Balance"]>=body.Transfer_amount:
+                        Enough_Account_Balance = True
                         if sender["Pin Code"]==body.Pin_code_sender:
+                            Correct_pin_code = True
                             Reciever["Account Balance"] += body.Transfer_amount  
                             sender["Account Balance"] -= body.Transfer_amount
                             save_data(USER_FILE, Users)
-                        else:
-                            raise HTTPException(status_code=400,detail="Incorrect Pin Code")                
-                    else:
-                        raise HTTPException(status_code=400,detail="Not Enough Account Balance")
-                    break
-            else:
-                raise HTTPException(status_code=404,detail="Sender Upi Id not Found")
-            break
+    if Transaction_SucessFull:
+        new_transaction ={
+            "id": 1,
+            "Sender User Id": body.From_upi_id,
+            "Reciever User Id": body.To_upi_id,
+            "Transfer Amount": body.Transfer_amount,
+            "Comment": "Transaction SuccesFull",
+            }    
     else:
+        new_transaction ={
+            "id":1,
+            "Sender User Id": body.From_upi_id,
+            "Receiever User Id": body.To_upi_id,
+            "Transfer Amount": body.Transfer_amount,
+            "Comment": "Transaction Failed",
+            }    
+     
+    if not Reciever_found:
         raise HTTPException(status_code=404,detail="Reciever Upi Id not Found")
-    return {"message":"Transaction successfull"}
+    if not Sender_found:
+        raise HTTPException(status_code=404,detail="Sender Upi Id not Found")
+    if not Enough_Account_Balance:
+        raise HTTPException(status_code=400,detail="Not Enough Account Balance")
+    if not correct_pin_code:                                
+        raise HTTPException(status_code=400,detail="Incorrect Pin Code") 
+    return {"message":"Transaction Succesfull"}
+
+
  
     
     
