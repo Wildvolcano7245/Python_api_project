@@ -74,7 +74,30 @@ def check_role(x_role,allowed):
         raise HTTPException(status_code=403,detail="The role '"+ x_role+"'is not allowed to do this")
 
 
+@app.post("/request",tags=["Requests"])
+def request(body: User_transaction):
+    if not any(user["Upi id"] == body.To_upi_id for user in Users):
+        raise HTTPException(status_code=404, detail="Receiver UPI id does not exist")
 
+    new_request = {
+        "From UPI": body.From_upi_id,
+        "To UPI": body.To_upi_id,
+        "Transfer Amount": body.Transfer_amount,
+        "Status": "Pending"
+    }
+    Requests.append(new_request)
+    save_data(REQUEST_FILE, Requests)
+    return new_request
+
+@app.get("/request/pending/{upi_id}",tags=["Requests"])
+def view_pending_requests(upi_id: str):
+    pending = []
+    for r in Requests:
+        if r["To UPI"] == upi_id and r["Status"] == "Pending":
+            pending.append(r)
+    if len(pending) == 0:
+        raise HTTPException(status_code=404, detail="No pending requests")
+    return pending
 
 
 
@@ -192,6 +215,17 @@ def transaction(body:User_transaction):
     if not correct_pin_code:                                
         raise HTTPException(status_code=400,detail="Incorrect Pin Code") 
     return {"message":"Transaction Succesfull"}
+
+@app.delete("/delete/user/{upi_id}",tags=["users"])
+def delete_user(upi_id: str, phone_number: int, pin_code: int):
+    for user in Users:
+        if ((user["Upi id"] == upi_id) and (user["Phone Number"]==phone_number) and (user["Pin Code"]==pin_code)):
+            if user["Account Balance"] != 0:
+                raise HTTPException(status_code=400,detail="Cannot delete user with non-zero account balance")
+            Users.remove(user)
+            save_data(USER_FILE, Users)
+            return {"message": "User deleted successfully"}
+    raise HTTPException(status_code=404,detail="User not found")
 
 
  
