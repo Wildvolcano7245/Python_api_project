@@ -42,9 +42,9 @@ requests = load_data(REQUEST_FILE,[])
 #Base User Model
 class User(BaseModel):
     name: str = Field(min_length=1,max_length=100, examples=["Yo"])
-    phone_number: int = Field(min_length=10,max_length=10,examples=[9912345678])
-    Account_balance: int = Field(min_length =1,max_length=999999,examples=[1223])
-    Pin_code: int = Field(min_length =6,max_length=6,examples=[123456])
+    phone_number: int = Field(ge=10,le=10,examples=[9912345678])
+    Account_balance: int = Field(ge=1,le=999999,examples=[1223])
+    Pin_code: int = Field(ge=6,le=6,examples=[123456])
 
 
 #System tags
