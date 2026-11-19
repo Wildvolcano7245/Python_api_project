@@ -1,7 +1,8 @@
 import os
 import json
 
-
+from datetime import date, datetime
+from typing import Literal
 from fastapi import FastAPI, Header , HTTPException
 from pydantic import BaseModel, Field
 
@@ -9,7 +10,7 @@ app = FastAPI(title="UPI ID API")
 
 
 MAX_REVERSE = 1
-#STORAGE
+#=============================================================STORAGE============================================================================
 DATA_FOLDER = os.environ.get("UPI_DATA",os.path.dirname(os.path.abspath(__file__)))
 USER_FILE = os.path.join(DATA_FOLDER,"users.json")
 TRANSACTIONS_FILE = os.path.join(DATA_FOLDER,"transactions.json")
@@ -56,7 +57,7 @@ class User_transaction(BaseModel):
     Transfer_amount: int= Field(ge=0,le=999999,examples=[99999])
     Pin_code_sender: int= Field(ge=1000,le=999999,examples=[1234])
 
-#System tags
+#=====================================================System tags============================================================================
 @app.get("/health",tags=["system"], summary="server integrity")
 def system_health():
     return {"status":"ok"}
@@ -65,7 +66,7 @@ def system_health():
 def about_app():
     return {"About":"TODO"}
 
-#default functions
+#============================Default Functions
 
 def check_role(x_role,allowed):
     if x_role not in ("User","Admin"):
@@ -73,6 +74,19 @@ def check_role(x_role,allowed):
     if x_role not in allowed:
         raise HTTPException(status_code=403,detail="The role '"+ x_role+"'is not allowed to do this")
 
+def find_user(upi_id):
+    for user in Users:
+        if user["Upi id"] == upi_id:
+            return user
+    return None
+
+def get_user_transactions(upi_id):
+    if find_user(upi_id) is None:
+        raise HTTPException(status_code=404,detail="User not found")
+    return [t for t in Transactions
+            if t["Sender Upi Id"] == upi_id or t["Receiver Upi Id"] == upi_id]
+
+#=======================Requests
 
 @app.post("/request",tags=["Requests"])
 def request(body: User_transaction):
@@ -91,9 +105,10 @@ def request(body: User_transaction):
 
 @app.get("/request/pending/{upi_id}",tags=["Requests"])
 def view_pending_requests(upi_id: str):
+    check_role(x_role,["User"])
     pending = []
-    for r in Requests:
-        if r["To UPI"] == upi_id and r["Status"] == "Pending":
+    for request in Requests:
+        if request["To UPI"] == upi_id and request["Status"] == "Pending":
             pending.append(r)
     if len(pending) == 0:
         raise HTTPException(status_code=404, detail="No pending requests")
@@ -107,125 +122,76 @@ def view_pending_requests(upi_id: str):
 
 
 
-
-##fix the code later
-@app.post("/user",tags=["Users"])
-def add_user(body:User):
-    #check if user already exists
-    for user in Users:
-        if (user["Upi id"] == body.Upi_id) or (user["Phone Number"] == body.phone_number):
-            raise HTTPException(status_code=400,detail="User with this UPI ID already exists")
-    #add user to the list
-    new_user = {
-        "id": max([user["id"] for user in Users], default=0) + 1,
-        "Name": body.name,
-        "Phone Number": body.phone_number,
-        "Account Balance": body.Account_balance,
-        "Upi id": body.Upi_id,
-        "Pin Code": body.Pin_code
-    }
-    Users.append(new_user)
-    save_data(USER_FILE,Users)
-    return new_user
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+#=============Transactions
 
 @app.post("/transaction/create",tags=["transactions"])
 def transaction(body:User_transaction):
-    Reciever_found = False
-    Sender_found = False
-    Enough_Account_Balance = False
-    correct_pin_code = False
-    Transaction_SucessFull = False
     if body.From_upi_id == body.To_upi_id:
         raise HTTPException(status_code=400,detail = "cannot transfer money to yourself")
-    for Reciever in Users:
-        if Reciever["Upi id"] == body.To_upi_id:
-            Reciever_found = True
-            for sender in Users:
-                if sender["Upi id"] == body.From_upi_id:
-                    Sender_found = True
-                    if sender["Account Balance"]>=body.Transfer_amount:
-                        Enough_Account_Balance = True
-                        if sender["Pin Code"]==body.Pin_code_sender:
-                            Correct_pin_code = True
-                            Reciever["Account Balance"] += body.Transfer_amount  
-                            sender["Account Balance"] -= body.Transfer_amount
-                            save_data(USER_FILE, Users)
-    if Transaction_SucessFull:
-        new_transaction ={
-            "id": 1,
-            "Sender User Id": body.From_upi_id,
-            "Reciever User Id": body.To_upi_id,
-            "Transfer Amount": body.Transfer_amount,
-            "Comment": "Transaction SuccesFull",
-            }    
-    else:
-        new_transaction ={
-            "id":1,
-            "Sender User Id": body.From_upi_id,
-            "Receiever User Id": body.To_upi_id,
-            "Transfer Amount": body.Transfer_amount,
-            "Comment": "Transaction Failed",
-            }    
-     
-    if not Reciever_found:
-        raise HTTPException(status_code=404,detail="Reciever Upi Id not Found")
-    if not Sender_found:
-        raise HTTPException(status_code=404,detail="Sender Upi Id not Found")
-    if not Enough_Account_Balance:
-        raise HTTPException(status_code=400,detail="Not Enough Account Balance")
-    if not correct_pin_code:                                
-        raise HTTPException(status_code=400,detail="Incorrect Pin Code") 
-    return {"message":"Transaction Succesfull"}
 
-@app.delete("/delete/user/{upi_id}",tags=["Users"])
+    receiver = find_user(body.To_upi_id)
+    sender = find_user(body.From_upi_id)
+
+    if receiver is None:
+        raise HTTPException(status_code=404,detail="Reciever Upi Id not Found")
+    if sender is None:
+        raise HTTPException(status_code=404,detail="Sender Upi Id not Found")
+    if sender["Pin Code"] != body.Pin_code_sender:
+        raise HTTPException(status_code=400,detail="Incorrect Pin Code")
+    if sender["Account Balance"] < body.Transfer_amount:
+        raise HTTPException(status_code=400,detail="Not Enough Account Balance")
+
+    #move the money
+    sender["Account Balance"] -= body.Transfer_amount
+    receiver["Account Balance"] += body.Transfer_amount
+    save_data(USER_FILE, Users)
+
+    #record the transaction, with the time it happened
+    new_transaction = {
+        "id": max([Transaction["id"] for Transaction in Transactions], default=0) + 1,
+        "Sender Upi Id": body.From_upi_id,
+        "Receiver Upi Id": body.To_upi_id,
+        "Transfer Amount": body.Transfer_amount,
+        "Date": datetime.now().isoformat(timespec="seconds"),
+        "Comment": f"Transferred {body.Transfer_amount} from {sender["name"]} to {receiver["name"]}",
+    }
+    Transactions.append(new_transaction)
+    save_data(TRANSACTIONS_FILE, Transactions)
+    return new_transaction
+
+#==================Users
+
+
+
+@app.get("/user/balance",tags=["Users"])
+def Account_balance(upi_id: str,pincode:int):
+    User = find_user(upi_id)
+    if User is None:
+        raise HTTPException(status_code=404,detail="User not Found")
+    if User["Pin Code"] != pincode:
+        raise HTTPException(status_code=400,detail="Incorrect Pin Code")
+    return {"Account Balance":User["Account Balance"]}
+
+
+
+
+@app.delete("/user/delete",tags=["Users"])
 def delete_user(upi_id: str, phone_number: int, pin_code: int):
-    for user in Users:
-        if ((user["Upi id"] == upi_id) and (user["Phone Number"]==phone_number) and (user["Pin Code"]==pin_code)):
-            if user["Account Balance"] != 0:
-                raise HTTPException(status_code=400,detail="Cannot delete user with non-zero account balance")
-            Users.remove(user)
-            save_data(USER_FILE, Users)
-            return {"message": "User deleted successfully"}
-    raise HTTPException(status_code=404,detail="User not found")
+    User = find_user(upi_id)
+    if User["Upi id"] == upi_id:
+        raise HTTPException(status_code=404,detail="User not found")
+    if User["Phone Number"] == phone_number:
+        raise HTTPException(status_code=400,detail="Incorrect Phone Number")
+    if User["Pin Code"] != pin_code:
+        raise HTTPException(status_code=400,detail="Incorrect Pin Code" )   
+    if User["Account Balance"] != 0:
+        raise HTTPException(status_code=400,detail="Cannot delete user with non-zero account balance")
+
+
+    Users.remove(user)
+    save_data(USER_FILE, Users)
+    return {"message": "User deleted successfully"}
+    
 
 
  

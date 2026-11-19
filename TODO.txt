@@ -29,20 +29,15 @@ Transaction
 
 End Points
     System side
-        Health
         About
     USER side
-        Create Account
         Delete account
         Transfer money
         Request money
     Admin side
         Reverse a payment, only once, and only within one day
 
-Files to be created
-    Users.json
-    Transactions.json
-    Request.json
+
 
 Before Tranfer Checklist
     The Sender Must Have Enough balance
