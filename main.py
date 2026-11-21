@@ -47,7 +47,7 @@ Users = load_data(USER_FILE,STARTER_USERS)
 Transactions = load_data(TRANSACTIONS_FILE,[])
 Requests = load_data(REQUEST_FILE,[])
 
-#Base User Model
+#===============Base User Model
 
 class User(BaseModel):
     Name: str = Field(min_length=1,max_length=100, examples=["Yo"])
@@ -75,16 +75,6 @@ class User_Request(BaseModel):
     Requestee_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     Transfer_amount: int= Field(gt=0,le=999999,examples=[99999])
     Pin_code_requester: int= Field(ge=1000,le=999999,examples=[1234])
-
-
-#=====================================================System tags============================================================================
-@app.get("/health",tags=["system"], summary="server integrity")
-def system_health():
-    return {"status":"ok"}
-
-@app.get("/about",tags=["system"],summary="About the API")
-def about_app():
-    return {"About":"TODO"}
 
 #============================Default Functions
 
@@ -137,7 +127,6 @@ def move_money(sender,receiver,Transfer_amount):
     save_data(TRANSACTIONS_FILE, Transactions)
     return new_transaction
 
-
 #==================Users=============
 
 @app.post("/user/create",tags=["Users"])
@@ -161,8 +150,6 @@ def user_create(body:User):
     Users.append(new_user)
     save_data(USER_FILE,Users)
     return {"message" : f"User with name {body.Name}and {body.Upi_id} created"}
-
-
 
 @app.get("/user/balance",tags=["Users"])
 def Account_balance(upi_id: str,pincode:int):
@@ -198,6 +185,15 @@ def delete_user(upi_id: str, phone_number: int, pin_code: int):
     Users.remove(User)
     save_data(USER_FILE, Users)
     return {"message": "User deleted successfully"}
+
+#=====================================================System tags============================================================================
+@app.get("/health",tags=["system"], summary="server integrity")
+def system_health():
+    return {"status":"ok"}
+
+@app.get("/about",tags=["system"],summary="About the API")
+def about_app():
+    return {"About":"TODO"}
 
 #===========================Requests========================
 
@@ -273,15 +269,7 @@ def request_action(id:int,action: str,pin_code:int):
     if id_found == False:
         raise HTTPException(status_code=404,detail="Request Id not found")
 
-
-
-
-
-
-
-
-
-#======================Transactions===========================
+#=========================Transactions===========================
 
 @app.post("/transaction/create",tags=["Transactions"])
 def transaction(body:User_transaction):
@@ -307,4 +295,8 @@ def transaction(body:User_transaction):
     edit_spending_limit(sender,body.Transfer_amount)
     save_data(USER_FILE, Users)
     return new_tx
+
+
+
+
 
