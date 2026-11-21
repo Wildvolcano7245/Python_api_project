@@ -10,6 +10,7 @@ app = FastAPI(title="UPI ID API")
 
 
 MAX_REVERSE = 1
+MAX_SPENDING_LIMIT = 10000
 #=============================================================STORAGE============================================================================
 DATA_FOLDER = os.environ.get("UPI_DATA",os.path.dirname(os.path.abspath(__file__)))
 USER_FILE = os.path.join(DATA_FOLDER,"users.json")
@@ -18,14 +19,18 @@ REQUEST_FILE = os.path.join(DATA_FOLDER,"requests.json")
 
 #startup data
 STARTER_USERS =[
-                {"id":1,"Name":"Navaneetha","Phone Number":9181478045,"Account Balance":20000,"Upi id":"nnp@iiitb","Pin Code": 1234},
-                {"id":2,"Name":"Abhinav","Phone Number":9191931460,"Account Balance":20000,"Upi id":"da@iiitb","Pin Code":5678}
+                {"id":1,"Name":"Navaneetha","Phone Number":9181478045,"Account Balance":20000,"Upi id":"nnp@iiitb","Pin Code": 1234,"Amount Spent Today": 0,"Last Spend Date":None},
+                {"id":2,"Name":"Abhinav","Phone Number":9191931460,"Account Balance":20000,"Upi id":"da@iiitb","Pin Code":5678,"Amount Spent Today": 0,"Last Spend Date":None}
                 ]
+
+
+#LOAD AND SAVE FUNCTIONS 
+
 def save_data(path,data):
     with open(path,"w",encoding="utf-8") as file:
         json.dump(data,file,indent=2,ensure_ascii=False)
 
-#LOAD AND SAVE FUNCTIONS   
+  
 def load_data(path,starter):
     if not os.path.exists(path):
         starting_list = []
@@ -50,12 +55,28 @@ class User(BaseModel):
     Account_balance: int = Field(ge =0,le=999999,examples=[1223])
     Upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id"])
     Pin_code: int = Field(ge =1000,le=999999,examples=[123456])
+    Amount_spend_limit: int = Field(default=0,ge=0,le=10000000,examples=[100])
+    Last_Spend_Date: str|None=Field(default=None,min_length=10,max_length=10,examples=["YYYY-MM-DD"])
 
 class User_transaction(BaseModel):
     From_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     To_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
-    Transfer_amount: int= Field(ge=0,le=999999,examples=[99999])
+    Transfer_amount: int= Field(gt=0,le=999999,examples=[99999])
     Pin_code_sender: int= Field(ge=1000,le=999999,examples=[1234])
+
+class Transaction_query(BaseModel):
+    upi_id1: str |None = Field(default=None)
+    upi_id2: str |None=  Field(default=None)  
+    Transfer_amount_above: int | None=Field(default=None)
+    Transfer_amount_below: int | None=Field(default=None)
+    Date_before:str|None=Field(default=None)
+
+class User_Request(BaseModel):
+    Requester_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
+    Requestee_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
+    Transfer_amount: int= Field(gt=0,le=999999,examples=[99999])
+    Pin_code_sender: int= Field(ge=1000,le=999999,examples=[1234])
+
 
 #=====================================================System tags============================================================================
 @app.get("/health",tags=["system"], summary="server integrity")
@@ -86,16 +107,54 @@ def get_user_transactions(upi_id):
     return [t for t in Transactions
             if t["Sender Upi Id"] == upi_id or t["Receiver Upi Id"] == upi_id]
 
+def spending_limit_checker(sender,body):
+    Date_today=date.today().isoformat()
+    if(Date_today!=sender["Last Spend Date"]):
+        sender["Last Spend Date"] = Date_today
+        sender["Amount Spent Today"] = 0
+    if(sender["Amount Spent Today"]+body.Transfer_amount > MAX_SPENDING_LIMIT):
+        raise HTTPException(status_code=400,detail="Sender Spending Limit Exceeded")
+
+def edit_spending_limit(sender,body):
+    sender["Amount Spent Today"] += body.Transfer_amount
+
+def move_money(sender,receiver,body):
+    #move the money
+    sender["Account Balance"] -= body.Transfer_amount
+    receiver["Account Balance"] += body.Transfer_amount
+
+    #record the transaction, with the time it happened
+    new_transaction = {
+        "id": max([Transaction["id"] for Transaction in Transactions], default=0) + 1,
+        "Sender Upi Id": body.From_upi_id,
+        "Receiver Upi Id": body.To_upi_id,
+        "Transfer Amount": body.Transfer_amount,
+        "Date": datetime.now().isoformat(timespec="seconds"),
+        "Comment": f"Transferred {body.Transfer_amount} from {sender['Name']} to {receiver['Name']}",
+    }
+    Transactions.append(new_transaction)
+    save_data(TRANSACTIONS_FILE, Transactions)
+    return new_transaction
+
 #=======================Requests
 
 @app.post("/request",tags=["Requests"])
-def request(body: User_transaction):
-    if not any(user["Upi id"] == body.To_upi_id for user in Users):
-        raise HTTPException(status_code=404, detail="Receiver UPI id does not exist")
+def request(body: User_Request):
+    if body.Requester_upi_id == body.Requestee_upi_id:
+        raise HTTPException(status_code=400,detail="Requester and Requestee cannot be the same")
+    Requester = find_user(body.Requester_upi_id)
+    Requestee = find_user(body.Requestee_upi_id)
 
+    if Requester is None:
+        raise HTTPException(status_code=404,detail="Requester Upi Id not found")
+    if Requestee is None:
+        raise HTTPException(status_code=404,detail="Requestee Upi Id not found")
+    if Requester["Pin Code"] !=  body.Pin_code_sender:
+        raise HTTPException(status_code=400,detail="Incorrect Pin Code")
     new_request = {
-        "From UPI": body.From_upi_id,
-        "To UPI": body.To_upi_id,
+        "id": max([request.get("id", 0) for request in Requests], default=0) + 1,
+        "Requester": body.Requester_upi_id,
+        "Requestee": body.Requestee_upi_id,
         "Transfer Amount": body.Transfer_amount,
         "Status": "Pending"
     }
@@ -105,11 +164,12 @@ def request(body: User_transaction):
 
 @app.get("/request/pending/{upi_id}",tags=["Requests"])
 def view_pending_requests(upi_id: str):
-    check_role(x_role,["User"])
     pending = []
+    if find_user(upi_id) is None: 
+        raise HTTPException(status_code=404, detail="User not found")
     for request in Requests:
-        if request["To UPI"] == upi_id and request["Status"] == "Pending":
-            pending.append(r)
+        if request["Requestee"] == upi_id and request["Status"] == "Pending":
+            pending.append(request)
     if len(pending) == 0:
         raise HTTPException(status_code=404, detail="No pending requests")
     return pending
@@ -124,7 +184,7 @@ def view_pending_requests(upi_id: str):
 
 #=============Transactions
 
-@app.post("/transaction/create",tags=["transactions"])
+@app.post("/transaction/create",tags=["Transactions"])
 def transaction(body:User_transaction):
     if body.From_upi_id == body.To_upi_id:
         raise HTTPException(status_code=400,detail = "cannot transfer money to yourself")
@@ -140,24 +200,18 @@ def transaction(body:User_transaction):
         raise HTTPException(status_code=400,detail="Incorrect Pin Code")
     if sender["Account Balance"] < body.Transfer_amount:
         raise HTTPException(status_code=400,detail="Not Enough Account Balance")
-
-    #move the money
-    sender["Account Balance"] -= body.Transfer_amount
-    receiver["Account Balance"] += body.Transfer_amount
+    
+    spending_limit_checker(sender,body)
+    new_tx = move_money(sender,receiver,body)
+    edit_spending_limit(sender,body)
     save_data(USER_FILE, Users)
+    return new_tx
 
-    #record the transaction, with the time it happened
-    new_transaction = {
-        "id": max([Transaction["id"] for Transaction in Transactions], default=0) + 1,
-        "Sender Upi Id": body.From_upi_id,
-        "Receiver Upi Id": body.To_upi_id,
-        "Transfer Amount": body.Transfer_amount,
-        "Date": datetime.now().isoformat(timespec="seconds"),
-        "Comment": f"Transferred {body.Transfer_amount} from {sender["name"]} to {receiver["name"]}",
-    }
-    Transactions.append(new_transaction)
-    save_data(TRANSACTIONS_FILE, Transactions)
-    return new_transaction
+
+
+
+
+
 
 #==================Users
 
@@ -178,17 +232,15 @@ def Account_balance(upi_id: str,pincode:int):
 @app.delete("/user/delete",tags=["Users"])
 def delete_user(upi_id: str, phone_number: int, pin_code: int):
     User = find_user(upi_id)
-    if User["Upi id"] == upi_id:
+    if User is None:
         raise HTTPException(status_code=404,detail="User not found")
-    if User["Phone Number"] == phone_number:
+    if User["Phone Number"] != phone_number:
         raise HTTPException(status_code=400,detail="Incorrect Phone Number")
     if User["Pin Code"] != pin_code:
-        raise HTTPException(status_code=400,detail="Incorrect Pin Code" )   
+        raise HTTPException(status_code=400,detail="Incorrect Pin Code")   
     if User["Account Balance"] != 0:
         raise HTTPException(status_code=400,detail="Cannot delete user with non-zero account balance")
-
-
-    Users.remove(user)
+    Users.remove(User)
     save_data(USER_FILE, Users)
     return {"message": "User deleted successfully"}
     
