@@ -75,7 +75,7 @@ class User_Request(BaseModel):
     Requester_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     Requestee_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     Transfer_amount: int= Field(gt=0,le=999999,examples=[99999])
-    Pin_code_sender: int= Field(ge=1000,le=999999,examples=[1234])
+    Pin_code_requester: int= Field(ge=1000,le=999999,examples=[1234])
 
 
 #=====================================================System tags============================================================================
@@ -107,13 +107,12 @@ def get_user_transactions(upi_id):
     return [t for t in Transactions
             if t["Sender Upi Id"] == upi_id or t["Receiver Upi Id"] == upi_id]
 
-def spending_limit_checker(sender,body):
+def spending_limit_checker(User):
     Date_today=date.today().isoformat()
-    if(Date_today!=sender["Last Spend Date"]):
-        sender["Last Spend Date"] = Date_today
-        sender["Amount Spent Today"] = 0
-    if(sender["Amount Spent Today"]+body.Transfer_amount > MAX_SPENDING_LIMIT):
-        raise HTTPException(status_code=400,detail="Sender Spending Limit Exceeded")
+    if(Date_today!=User["Last Spend Date"]):
+        User["Last Spend Date"] = Date_today
+        User["Amount Spent Today"] = 0
+    return User["Amount Spent Today"]
 
 def edit_spending_limit(sender,body):
     sender["Amount Spent Today"] += body.Transfer_amount
@@ -149,7 +148,7 @@ def request(body: User_Request):
         raise HTTPException(status_code=404,detail="Requester Upi Id not found")
     if Requestee is None:
         raise HTTPException(status_code=404,detail="Requestee Upi Id not found")
-    if Requester["Pin Code"] !=  body.Pin_code_sender:
+    if Requester["Pin Code"] !=  body.Pin_code_requester:
         raise HTTPException(status_code=400,detail="Incorrect Pin Code")
     new_request = {
         "id": max([request.get("id", 0) for request in Requests], default=0) + 1,
@@ -201,17 +200,14 @@ def transaction(body:User_transaction):
     if sender["Account Balance"] < body.Transfer_amount:
         raise HTTPException(status_code=400,detail="Not Enough Account Balance")
     
-    spending_limit_checker(sender,body)
+    spent_today =spending_limit_checker(sender)
+    if(spent_today+body.Transfer_amount > MAX_SPENDING_LIMIT):
+        save_data(USER_FILE, Users)
+        raise HTTPException(status_code=400,detail="Sender Spending Limit Exceeded")
     new_tx = move_money(sender,receiver,body)
     edit_spending_limit(sender,body)
     save_data(USER_FILE, Users)
     return new_tx
-
-
-
-
-
-
 
 #==================Users
 
@@ -226,8 +222,16 @@ def Account_balance(upi_id: str,pincode:int):
         raise HTTPException(status_code=400,detail="Incorrect Pin Code")
     return {"Account Balance":User["Account Balance"]}
 
-
-
+@app.get("/user/limit",tags=["Users"])
+def Limit_checker(upi_id:str,pincode:int):
+    User = find_user(upi_id)
+    if User is None:
+        raise HTTPException(status_code=404,detail="User not Found")
+    if User["Pin Code"] != pincode:
+        raise HTTPException(status_code=400,detail="Incorrect Pin Code")
+    spending_limit =spending_limit_checker(User)
+    return {"Amount Spent Today": spending_limit,
+            "Remaining Limit": MAX_SPENDING_LIMIT-spending_limit}
 
 @app.delete("/user/delete",tags=["Users"])
 def delete_user(upi_id: str, phone_number: int, pin_code: int):
@@ -243,16 +247,3 @@ def delete_user(upi_id: str, phone_number: int, pin_code: int):
     Users.remove(User)
     save_data(USER_FILE, Users)
     return {"message": "User deleted successfully"}
-    
-
-
- 
-    
-    
-    
-
-
-
-
-
-
