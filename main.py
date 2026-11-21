@@ -111,104 +111,35 @@ def spending_limit_checker(User):
     if(Date_today!=User["Last Spend Date"]):
         User["Last Spend Date"] = Date_today
         User["Amount Spent Today"] = 0
+    save_data(USER_FILE,Users)
     return User["Amount Spent Today"]
 
-def edit_spending_limit(sender,body):
-    sender["Amount Spent Today"] += body.Transfer_amount
+def edit_spending_limit(sender,Transfer_amount):
+    sender["Amount Spent Today"] += Transfer_amount
 
-def move_money(sender,receiver,body):
+def move_money(sender,receiver,Transfer_amount):
     #move the money
-    sender["Account Balance"] -= body.Transfer_amount
-    receiver["Account Balance"] += body.Transfer_amount
+    if sender["Account Balance"] < Transfer_amount:
+        raise HTTPException(status_code=400,detail="Insufficient Account Balance")
+    sender["Account Balance"] -= Transfer_amount
+    receiver["Account Balance"] += Transfer_amount
 
     #record the transaction, with the time it happened
     new_transaction = {
         "id": max([Transaction["id"] for Transaction in Transactions], default=0) + 1,
-        "Sender Upi Id": body.From_upi_id,
-        "Receiver Upi Id": body.To_upi_id,
-        "Transfer Amount": body.Transfer_amount,
+        "Sender Upi Id": sender["Upi id"],
+        "Receiver Upi Id": receiver["Upi id"],
+        "Transfer Amount": Transfer_amount,
         "Date": datetime.now().isoformat(timespec="seconds"),
-        "Comment": f"Transferred {body.Transfer_amount} from {sender['Name']} to {receiver['Name']}",
+        "Comment": f"Transferred {Transfer_amount} from {sender['Name']} to {receiver['Name']}",
     }
     Transactions.append(new_transaction)
     save_data(TRANSACTIONS_FILE, Transactions)
     return new_transaction
 
-#=======================Requests
-
-@app.post("/request",tags=["Requests"])
-def request(body: User_Request):
-    if body.Requester_upi_id == body.Requestee_upi_id:
-        raise HTTPException(status_code=400,detail="Requester and Requestee cannot be the same")
-    Requester = find_user(body.Requester_upi_id)
-    Requestee = find_user(body.Requestee_upi_id)
-
-    if Requester is None:
-        raise HTTPException(status_code=404,detail="Requester Upi Id not found")
-    if Requestee is None:
-        raise HTTPException(status_code=404,detail="Requestee Upi Id not found")
-    if Requester["Pin Code"] !=  body.Pin_code_requester:
-        raise HTTPException(status_code=400,detail="Incorrect Pin Code")
-    new_request = {
-        "id": max([request.get("id", 0) for request in Requests], default=0) + 1,
-        "Requester": body.Requester_upi_id,
-        "Requestee": body.Requestee_upi_id,
-        "Transfer Amount": body.Transfer_amount,
-        "Status": "Pending"
-    }
-    Requests.append(new_request)
-    save_data(REQUEST_FILE, Requests)
-    return new_request
-
-@app.get("/request/pending/{upi_id}",tags=["Requests"])
-def view_pending_requests(upi_id: str):
-    pending = []
-    if find_user(upi_id) is None: 
-        raise HTTPException(status_code=404, detail="User not found")
-    for request in Requests:
-        if request["Requestee"] == upi_id and request["Status"] == "Pending":
-            pending.append(request)
-    if len(pending) == 0:
-        raise HTTPException(status_code=404, detail="No pending requests")
-    return pending
-
-
-
-
-
-
-
-
-
-#=============Transactions
-
-@app.post("/transaction/create",tags=["Transactions"])
-def transaction(body:User_transaction):
-    if body.From_upi_id == body.To_upi_id:
-        raise HTTPException(status_code=400,detail = "cannot transfer money to yourself")
-
-    receiver = find_user(body.To_upi_id)
-    sender = find_user(body.From_upi_id)
-
-    if receiver is None:
-        raise HTTPException(status_code=404,detail="Reciever Upi Id not Found")
-    if sender is None:
-        raise HTTPException(status_code=404,detail="Sender Upi Id not Found")
-    if sender["Pin Code"] != body.Pin_code_sender:
-        raise HTTPException(status_code=400,detail="Incorrect Pin Code")
-    if sender["Account Balance"] < body.Transfer_amount:
-        raise HTTPException(status_code=400,detail="Not Enough Account Balance")
-    
-    spent_today =spending_limit_checker(sender)
-    if(spent_today+body.Transfer_amount > MAX_SPENDING_LIMIT):
-        save_data(USER_FILE, Users)
-        raise HTTPException(status_code=400,detail="Sender Spending Limit Exceeded")
-    new_tx = move_money(sender,receiver,body)
-    edit_spending_limit(sender,body)
-    save_data(USER_FILE, Users)
-    return new_tx
 
 #==================Users
+
 @app.post("/user/create",tags=["Users"])
 def user_create(body:User):
     if find_user(body.Upi_id) is not None:
@@ -267,3 +198,113 @@ def delete_user(upi_id: str, phone_number: int, pin_code: int):
     Users.remove(User)
     save_data(USER_FILE, Users)
     return {"message": "User deleted successfully"}
+
+#=======================Requests
+
+@app.post("/request",tags=["Requests"])
+def request(body: User_Request):
+    if body.Requester_upi_id == body.Requestee_upi_id:
+        raise HTTPException(status_code=400,detail="Requester and Requestee cannot be the same")
+    Requester = find_user(body.Requester_upi_id)
+    Requestee = find_user(body.Requestee_upi_id)
+
+    if Requester is None:
+        raise HTTPException(status_code=404,detail="Requester Upi Id not found")
+    if Requestee is None:
+        raise HTTPException(status_code=404,detail="Requestee Upi Id not found")
+    if Requester["Pin Code"] !=  body.Pin_code_requester:
+        raise HTTPException(status_code=400,detail="Incorrect Pin Code")
+    new_request = {
+        "id": max([request.get("id", 0) for request in Requests], default=0) + 1,
+        "Requester": body.Requester_upi_id,
+        "Requestee": body.Requestee_upi_id,
+        "Transfer Amount": body.Transfer_amount,
+        "Status": "Pending"
+    }
+    Requests.append(new_request)
+    save_data(REQUEST_FILE, Requests)
+    return new_request
+
+@app.get("/request/pending/{upi_id}",tags=["Requests"])
+def view_pending_requests(upi_id: str):
+    pending = []
+    if find_user(upi_id) is None: 
+        raise HTTPException(status_code=404, detail="User not found")
+    for request in Requests:
+        if request["Requestee"] == upi_id and request["Status"] == "Pending":
+            pending.append(request)
+    if len(pending) == 0:
+        raise HTTPException(status_code=404, detail="No pending requests")
+    return pending
+
+@app.post("/requests/action",tags=["Requests"])
+def request_action(id:int,action: str,pin_code:int):
+    id_found = False
+    for request in Requests:
+        if request["id"]==id:
+            id_found = True
+            if request["Status"] != "Pending":
+                raise HTTPException(status_code=400,detail="Request already processed")
+            Requester = find_user(request["Requester"])
+            Requestee = find_user(request["Requestee"])
+            if Requester is None:
+                raise HTTPException(status_code=400,detail="Requester User Id not found")
+            if Requestee is None:
+                raise HTTPException(status_code=400,detail="Requestee User Id not found")
+            if Requestee["Pin Code"] != pin_code:
+                raise HTTPException(status_code=400,detail="Incorrect Pin Code")
+
+            if action.lower()=="accept":
+                spent_today = spending_limit_checker(Requestee)
+                if spent_today+request["Transfer Amount"] >MAX_SPENDING_LIMIT:
+                    raise HTTPException(status_code=400,detail="Spending Limit Exceeded")
+                Transaction_reciept =move_money(Requestee,Requester,request["Transfer Amount"])
+                edit_spending_limit(Requestee,request["Transfer Amount"])
+                request["Status"] = "Accepted"
+                save_data(REQUEST_FILE,Requests)
+                save_data(USER_FILE,Users)
+                return Transaction_reciept                   
+            elif action.lower()=="decline":
+                request["Status"] = "Declined"
+                save_data(REQUEST_FILE, Requests)
+                return {"message":"Request Declined"}
+            else:
+                raise HTTPException(status_code=400,detail="Wrong Action")
+    if id_found == False:
+        raise HTTPException(status_code=404,detail="Request Id not found")
+
+
+
+
+
+
+
+
+
+#=============Transactions
+
+@app.post("/transaction/create",tags=["Transactions"])
+def transaction(body:User_transaction):
+    if body.From_upi_id == body.To_upi_id:
+        raise HTTPException(status_code=400,detail = "cannot transfer money to yourself")
+
+    receiver = find_user(body.To_upi_id)
+    sender = find_user(body.From_upi_id)
+
+    if receiver is None:
+        raise HTTPException(status_code=404,detail="Reciever Upi Id not Found")
+    if sender is None:
+        raise HTTPException(status_code=404,detail="Sender Upi Id not Found")
+    if sender["Pin Code"] != body.Pin_code_sender:
+        raise HTTPException(status_code=400,detail="Incorrect Pin Code")
+    if sender["Account Balance"] < body.Transfer_amount:
+        raise HTTPException(status_code=400,detail="Not Enough Account Balance")
+    
+    spent_today =spending_limit_checker(sender)
+    if(spent_today+body.Transfer_amount > MAX_SPENDING_LIMIT):
+        raise HTTPException(status_code=400,detail="Sender Spending Limit Exceeded")
+    new_tx = move_money(sender,receiver,body.Transfer_amount)
+    edit_spending_limit(sender,body.Transfer_amount)
+    save_data(USER_FILE, Users)
+    return new_tx
+
