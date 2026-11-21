@@ -50,9 +50,8 @@ Requests = load_data(REQUEST_FILE,[])
 #Base User Model
 
 class User(BaseModel):
-    name: str = Field(min_length=1,max_length=100, examples=["Yo"])
+    Name: str = Field(min_length=1,max_length=100, examples=["Yo"])
     phone_number: int = Field(ge=10**9,le=10**10-1,examples=[9912345678])
-    Account_balance: int = Field(ge =0,le=999999,examples=[1223])
     Upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id"])
     Pin_code: int = Field(ge =1000,le=999999,examples=[123456])
     Amount_spend_limit: int = Field(default=0,ge=0,le=10000000,examples=[100])
@@ -210,6 +209,27 @@ def transaction(body:User_transaction):
     return new_tx
 
 #==================Users
+@app.post("/user/create",tags=["Users"])
+def user_create(body:User):
+    if find_user(body.Upi_id) is not None:
+        raise HTTPException(status_code=400,detail="User Upi Id already Exists")
+    for user in Users:
+        if user["Phone Number"]==body.phone_number:
+            raise HTTPException(status_code=400,detail="User with this Phone Number Already Exists")
+
+    new_user = {
+        "id": max([user["id"] for user in Users], default=0) + 1,
+        "Name": body.Name,
+        "Phone Number": body.phone_number,
+        "Account Balance": 0,
+        "Upi id": body.Upi_id,
+        "Pin Code": body.Pin_code,
+        "Amount Spent Today": 0,
+        "Last Spend Date": None
+        }
+    Users.append(new_user)
+    save_data(USER_FILE,Users)
+    return {"message" : f"User with name {body.Name}and {body.Upi_id} created"}
 
 
 
