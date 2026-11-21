@@ -138,7 +138,7 @@ def move_money(sender,receiver,Transfer_amount):
     return new_transaction
 
 
-#==================Users
+#==================Users=============
 
 @app.post("/user/create",tags=["Users"])
 def user_create(body:User):
@@ -199,7 +199,7 @@ def delete_user(upi_id: str, phone_number: int, pin_code: int):
     save_data(USER_FILE, Users)
     return {"message": "User deleted successfully"}
 
-#=======================Requests
+#===========================Requests========================
 
 @app.post("/request",tags=["Requests"])
 def request(body: User_Request):
@@ -281,7 +281,7 @@ def request_action(id:int,action: str,pin_code:int):
 
 
 
-#=============Transactions
+#======================Transactions===========================
 
 @app.post("/transaction/create",tags=["Transactions"])
 def transaction(body:User_transaction):
