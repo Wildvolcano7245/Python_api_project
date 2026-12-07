@@ -313,3 +313,32 @@ def deposit(body:Admin_transaction,x_role:str):
 
 
 
+
+@app.get("/transactions/query", tags=["Transactions"])
+def query_transactions(body: Transaction_query = Depends()):
+    results = []
+
+    for t in Transactions:
+        if body.upi_id1 is not None:
+            if t["Sender Upi Id"] != body.upi_id1 and t["Receiver Upi Id"] != body.upi_id1:
+                continue
+
+        if body.upi_id2 is not None:
+            if t["Sender Upi Id"] != body.upi_id2 and t["Receiver Upi Id"] != body.upi_id2:
+                continue
+
+        if body.Transfer_amount_above is not None:
+            if t["Transfer Amount"] <= body.Transfer_amount_above:
+                continue
+
+        if body.Transfer_amount_below is not None:
+            if t["Transfer Amount"] >= body.Transfer_amount_below:
+                continue
+
+        if body.Date_before is not None:
+            if t["Date"][:10] >= body.Date_before:
+                continue
+
+        results.append(t)
+
+    return results

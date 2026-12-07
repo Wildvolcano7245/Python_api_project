@@ -29,6 +29,7 @@ Transaction
 
 End Points
     System side
+        Health
         About
     USER side
         Delete account
