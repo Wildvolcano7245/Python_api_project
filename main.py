@@ -68,6 +68,7 @@ class Transaction_query(BaseModel):
     Transfer_amount_above: int | None=Field(default=None)
     Transfer_amount_below: int | None=Field(default=None)
     Date_before:str|None=Field(default=None)
+    Date_after:str|None = Field(default=None)
 
 class User_Request(BaseModel):
     Requester_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
@@ -299,7 +300,7 @@ def transaction(body:User_transaction):
     return new_tx
 
 @app.patch("/users/deposit")
-def deposit(body:Admin_transaction,x_role:str):
+def deposit(body:Admin_transaction,x_role: str | None = Header(default=None)):
     check_role(x_role, ("Admin",))
     receiver = find_user(body.upi_id)
     if receiver is None:
@@ -339,6 +340,64 @@ def query_transactions(body: Transaction_query = Depends()):
             if t["Date"][:10] >= body.Date_before:
                 continue
 
+        if body.Date_after is not None:
+            if t["Date"][:10] <= body.Date_after:
+                continue
+
         results.append(t)
 
     return results
+
+
+
+@app.post("/transaction/reverse", tags=["Transactions"])
+def reverse_transaction(transaction_id: int, x_role: str | None = Header(default=None)):
+    check_role(x_role, ("Admin",))
+
+    # 1. Check if the 1 Admin already used their daily reversal today
+    date_today = date.today().isoformat()
+    reversals_today = sum(
+        1 for t in Transactions
+        if t.get("Is Reversal") and t["Date"][:10] == date_today
+    )
+    if reversals_today >= MAX_REVERSE:
+        raise HTTPException(status_code=400, detail="Admin daily reversal limit reached")
+
+    # 2. Find the original transaction
+    target_tx = None
+    for t in Transactions:
+        if t["id"] == transaction_id:
+            target_tx = t
+            break
+
+    if target_tx is None:
+        raise HTTPException(status_code=404, detail="Transaction ID not found")
+
+    if target_tx.get("Reversed", False):
+        raise HTTPException(status_code=400, detail="Transaction has already been reversed")
+
+    if target_tx.get("Is Reversal", False):
+        raise HTTPException(status_code=400, detail="Cannot reverse a reversal transaction")
+
+    # 3. Look up original sender and receiver
+    sender = find_user(target_tx["Sender Upi Id"])
+    receiver = find_user(target_tx["Receiver Upi Id"])
+
+    if sender is None or receiver is None:
+        raise HTTPException(status_code=404, detail="Sender or Receiver account no longer exists")
+
+    # 4. Ensure receiver still has enough balance to return the funds
+    amount = target_tx["Transfer Amount"]
+    if receiver["Account Balance"] < amount:
+        raise HTTPException(status_code=400, detail="Receiver has insufficient balance to reverse this transaction")
+
+    # 5. Move money back & record the reversal
+    reversal_tx = move_money(receiver, sender, amount)
+    reversal_tx["Comment"] = f"Admin reversal of Transaction #{transaction_id}"
+    reversal_tx["Is Reversal"] = True
+
+    target_tx["Reversed"] = True
+
+    save_data(USER_FILE, Users)
+    save_data(TRANSACTIONS_FILE, Transactions)
+    return reversal_tx
