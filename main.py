@@ -8,7 +8,6 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(title="UPI ID API")
 
-
 MAX_REVERSE = 1
 MAX_SPENDING_LIMIT = 10000
 #=============================================================STORAGE============================================================================
@@ -60,7 +59,7 @@ class User(BaseModel):
 class User_transaction(BaseModel):
     From_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     To_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
-    Transfer_amount: int= Field(gt=0,le=999999,examples=[99999])
+    Transfer_amount: int= Field(gt=0,le=999999,examples=[1])
     Pin_code_sender: int= Field(ge=1000,le=999999,examples=[1234])
 
 class Transaction_query(BaseModel):
@@ -73,9 +72,12 @@ class Transaction_query(BaseModel):
 class User_Request(BaseModel):
     Requester_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     Requestee_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
-    Transfer_amount: int= Field(gt=0,le=999999,examples=[99999])
+    Transfer_amount: int= Field(gt=0,le=999999,examples=[1])
     Pin_code_requester: int= Field(ge=1000,le=999999,examples=[1234])
 
+class Admin_transaction(BaseModel):
+    upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
+    Transfer_amount:int = Field(gt=0,le=999999,examples=[1])
 #============================Default Functions
 
 def check_role(x_role,allowed):
@@ -296,7 +298,18 @@ def transaction(body:User_transaction):
     save_data(USER_FILE, Users)
     return new_tx
 
-
+@app.patch("/users/deposit")
+def deposit(body:Admin_transaction,x_role:str):
+    check_role(x_role, ("Admin",))
+    receiver = find_user(body.upi_id)
+    if receiver is None:
+        raise HTTPException(status_code = 404,detail="User Not Found")
+    receiver["Account Balance"] += body.Transfer_amount
+    save_data(USER_FILE,Users)
+    return {
+        "message": f"Deposited {body.Transfer_amount} to {body.upi_id}",
+        "Account Balance": receiver["Account Balance"]
+    }
 
 
 
