@@ -7,7 +7,7 @@ from fastapi import Depends,FastAPI, Header , HTTPException
 from pydantic import BaseModel, Field
 
 app = FastAPI(title="UPI ID API")
-
+MAX_PASSWORD_CHANGES = 2
 MAX_REVERSE = 1
 MAX_SPENDING_LIMIT = 100000
 #=============================================================STORAGE============================================================================
@@ -18,8 +18,8 @@ REQUEST_FILE = os.path.join(DATA_FOLDER,"requests.json")
 
 #startup data
 STARTER_USERS =[
-                {"id":1,"Name":"Navaneetha","Phone Number":9181478045,"Account Balance":20000,"Upi id":"nnp@iiitb","Pin Code": 1234,"Amount Spent Today": 0,"Last Spend Date":None},
-                {"id":2,"Name":"Abhinav","Phone Number":9191931460,"Account Balance":20000,"Upi id":"da@iiitb","Pin Code":5678,"Amount Spent Today": 0,"Last Spend Date":None}
+                {"id":1,"Name":"Navaneetha","Phone Number":9181478045,"Account Balance":20000,"Upi id":"nnp@iiitb","Pin Code": 1234,"Amount Spent Today": 0,"Last Spend Date":None,"Password Changes":0},
+                {"id":2,"Name":"Abhinav","Phone Number":9191931460,"Account Balance":20000,"Upi id":"da@iiitb","Pin Code":5678,"Amount Spent Today": 0,"Last Spend Date":None,"Password Changes":0}
                 ]
 
 
@@ -155,7 +155,8 @@ def user_create(body:User):
         "Upi id": body.Upi_id,
         "Pin Code": body.Pin_code,
         "Amount Spent Today": 0,
-        "Last Spend Date": None
+        "Last Spend Date": None,
+        "Password Changes":0
         }
     Users.append(new_user)
     save_data(USER_FILE,Users)
@@ -412,6 +413,8 @@ def change_pin(upi_id: str, phone_number: int, old_pin: int, new_pin: int):
     User= find_user(upi_id)
     if User is None:
         raise HTTPException(status_code=404,detail="User not found")
+    if User.get("Password Changes",0) >= MAX_PASSWORD_CHANGES:
+        raise HTTPException(status_code=400,detail="Max Password Changes")
     if User["Phone Number"] != phone_number:
         raise HTTPException(status_code=401,detail="Incorrect Phone Number")
     if User["Pin Code"] != old_pin:
@@ -421,5 +424,6 @@ def change_pin(upi_id: str, phone_number: int, old_pin: int, new_pin: int):
     if new_pin == old_pin:  
         raise HTTPException(status_code=409,detail="New Pin Code cannot be the same as the old Pin Code")
     User["Pin Code"] = new_pin
+    User["Password Changes"] =User.get("Password Changes",0)+1
     save_data(USER_FILE, Users)
     return {"message": "Pin code changed successfully"}
