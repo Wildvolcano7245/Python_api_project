@@ -3,7 +3,7 @@ import json
 
 from datetime import date, datetime
 from typing import Literal
-from fastapi import FastAPI, Header , HTTPException
+from fastapi import Depends,FastAPI, Header , HTTPException
 from pydantic import BaseModel, Field
 
 app = FastAPI(title="UPI ID API")
@@ -101,14 +101,14 @@ def get_user_transactions(upi_id):
 
 def spending_limit_checker(User):
     Date_today=date.today().isoformat()
-    if(Date_today!=User["Last Spend Date"]):
+    if(Date_today!=User.get("Last Spend Date")):
         User["Last Spend Date"] = Date_today
         User["Amount Spent Today"] = 0
     save_data(USER_FILE,Users)
     return User["Amount Spent Today"]
 
 def edit_spending_limit(sender,Transfer_amount):
-    sender["Amount Spent Today"] += Transfer_amount
+    sender["Amount Spent Today"] =sender.get("Amount Spent Today",0)+ Transfer_amount
 
 def move_money(sender,receiver,Transfer_amount):
     #move the money
@@ -130,6 +130,15 @@ def move_money(sender,receiver,Transfer_amount):
     save_data(TRANSACTIONS_FILE, Transactions)
     return new_transaction
 
+#=====================================================System tags============================================================================
+
+@app.get("/health",tags=["system"], summary="server integrity")
+def system_health():
+    return {"status":"ok"}
+
+@app.get("/about",tags=["system"],summary="About the API")
+def about_app():
+    return {"About":"TODO"}
 #==================Users=============
 
 @app.post("/user/create",tags=["Users"])
@@ -189,14 +198,7 @@ def delete_user(upi_id: str, phone_number: int, pin_code: int):
     save_data(USER_FILE, Users)
     return {"message": "User deleted successfully"}
 
-#=====================================================System tags============================================================================
-@app.get("/health",tags=["system"], summary="server integrity")
-def system_health():
-    return {"status":"ok"}
 
-@app.get("/about",tags=["system"],summary="About the API")
-def about_app():
-    return {"About":"TODO"}
 
 #===========================Requests========================
 
@@ -274,7 +276,7 @@ def request_action(id:int,action: str,pin_code:int):
 
 #=========================Transactions===========================
 
-@app.post("/transaction/create",tags=["Transactions"])
+@app.post("/transactions/create",tags=["Transactions"])
 def transaction(body:User_transaction):
     if body.From_upi_id == body.To_upi_id:
         raise HTTPException(status_code=400,detail = "cannot transfer money to yourself")
@@ -299,7 +301,7 @@ def transaction(body:User_transaction):
     save_data(USER_FILE, Users)
     return new_tx
 
-@app.patch("/users/deposit")
+@app.patch("/users/deposit",tags=["Admin"])
 def deposit(body:Admin_transaction,x_role: str | None = Header(default=None)):
     check_role(x_role, ("Admin",))
     receiver = find_user(body.upi_id)
@@ -350,7 +352,7 @@ def query_transactions(body: Transaction_query = Depends()):
 
 
 
-@app.post("/transaction/reverse", tags=["Transactions"])
+@app.post("/transaction/reverse", tags=["Admin"])
 def reverse_transaction(transaction_id: int, x_role: str | None = Header(default=None)):
     check_role(x_role, ("Admin",))
 
