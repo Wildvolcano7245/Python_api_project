@@ -187,11 +187,15 @@ def delete_user(upi_id: str, phone_number: int, pin_code: int):
     if User is None:
         raise HTTPException(status_code=404,detail="User not found")
     if User["Phone Number"] != phone_number:
-        raise HTTPException(status_code=400,detail="Incorrect Phone Number")
+        raise HTTPException(status_code=401,detail="Incorrect Phone Number")
     if User["Pin Code"] != pin_code:
-        raise HTTPException(status_code=400,detail="Incorrect Pin Code")   
+        raise HTTPException(status_code=401,detail="Incorrect Pin Code")   
     if User["Account Balance"] != 0:
-        raise HTTPException(status_code=400,detail="Cannot delete user with non-zero account balance")
+        raise HTTPException(status_code=409,detail="Cannot delete user with non-zero account balance")
+    for request in Requests:
+        if (request["Requester"] == upi_id or request["Requestee"] == upi_id) and request["Status"] == "Pending":
+            request["Status"] = "Declined"
+    save_data(REQUEST_FILE, Requests)
     Users.remove(User)
     save_data(USER_FILE, Users)
     return {"message": "User deleted successfully"}
@@ -401,3 +405,21 @@ def reverse_transaction(transaction_id: int, x_role: str | None = Header(default
     save_data(USER_FILE, Users)
     save_data(TRANSACTIONS_FILE, Transactions)
     return reversal_tx
+
+
+@app.patch("/user/pin",tags=["Users"])
+def change_pin(upi_id: str, phone_number: int, old_pin: int, new_pin: int):
+    User= find_user(upi_id)
+    if User is None:
+        raise HTTPException(status_code=404,detail="User not found")
+    if User["Phone Number"] != phone_number:
+        raise HTTPException(status_code=401,detail="Incorrect Phone Number")
+    if User["Pin Code"] != old_pin:
+        raise HTTPException(status_code=401,detail="Incorrect Old Pin Code")
+    if new_pin < 1000 or new_pin > 999999:
+        raise HTTPException(status_code=400,detail="New Pin Code must be between 1000 and 999999")
+    if new_pin == old_pin:  
+        raise HTTPException(status_code=409,detail="New Pin Code cannot be the same as the old Pin Code")
+    User["Pin Code"] = new_pin
+    save_data(USER_FILE, Users)
+    return {"message": "Pin code changed successfully"}
