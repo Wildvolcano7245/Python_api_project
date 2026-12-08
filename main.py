@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 app = FastAPI(title="UPI ID API")
 
 MAX_REVERSE = 1
-MAX_SPENDING_LIMIT = 10000
+MAX_SPENDING_LIMIT = 100000
 #=============================================================STORAGE============================================================================
 DATA_FOLDER = os.environ.get("UPI_DATA",os.path.dirname(os.path.abspath(__file__)))
 USER_FILE = os.path.join(DATA_FOLDER,"users.json")
@@ -53,8 +53,6 @@ class User(BaseModel):
     phone_number: int = Field(ge=10**9,le=10**10-1,examples=[9912345678])
     Upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id"])
     Pin_code: int = Field(ge =1000,le=999999,examples=[123456])
-    Amount_spend_limit: int = Field(default=0,ge=0,le=10000000,examples=[100])
-    Last_Spend_Date: str|None=Field(default=None,min_length=10,max_length=10,examples=["YYYY-MM-DD"])
 
 class User_transaction(BaseModel):
     From_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
@@ -105,21 +103,21 @@ def spending_limit_checker(User):
         User["Last Spend Date"] = Date_today
         User["Amount Spent Today"] = 0
     save_data(USER_FILE,Users)
-    return User["Amount Spent Today"]
+    return User.get("Amount Spent Today",0)
 
 def edit_spending_limit(sender,Transfer_amount):
     sender["Amount Spent Today"] =sender.get("Amount Spent Today",0)+ Transfer_amount
 
 def move_money(sender,receiver,Transfer_amount):
     #move the money
-    if sender["Account Balance"] < Transfer_amount:
+    if sender.get("Account Balance",0) < Transfer_amount:
         raise HTTPException(status_code=400,detail="Insufficient Account Balance")
     sender["Account Balance"] -= Transfer_amount
     receiver["Account Balance"] += Transfer_amount
 
     #record the transaction, with the time it happened
     new_transaction = {
-        "id": max([Transaction["id"] for Transaction in Transactions], default=0) + 1,
+        "id": max([Transaction.get("id",0) for Transaction in Transactions], default=0) + 1,
         "Sender Upi Id": sender["Upi id"],
         "Receiver Upi Id": receiver["Upi id"],
         "Transfer Amount": Transfer_amount,
@@ -150,7 +148,7 @@ def user_create(body:User):
             raise HTTPException(status_code=400,detail="User with this Phone Number Already Exists")
 
     new_user = {
-        "id": max([user["id"] for user in Users], default=0) + 1,
+        "id": max([user.get("id",0) for user in Users], default=0) + 1,
         "Name": body.Name,
         "Phone Number": body.phone_number,
         "Account Balance": 0,
@@ -339,11 +337,11 @@ def query_transactions(body: Transaction_query = Depends()):
                 continue
 
         if body.Date_before is not None:
-            if t["Date"][:10] >= body.Date_before:
+            if (t.get("Date")or "") [:10]>= body.Date_before:
                 continue
 
         if body.Date_after is not None:
-            if t["Date"][:10] <= body.Date_after:
+            if (t.get("Date")or "")[:10] <= body.Date_after:
                 continue
 
         results.append(t)
@@ -360,7 +358,7 @@ def reverse_transaction(transaction_id: int, x_role: str | None = Header(default
     date_today = date.today().isoformat()
     reversals_today = sum(
         1 for t in Transactions
-        if t.get("Is Reversal") and t["Date"][:10] == date_today
+        if t.get("Is Reversal") and (t.get("Date") or "")[:10] == date_today
     )
     if reversals_today >= MAX_REVERSE:
         raise HTTPException(status_code=400, detail="Admin daily reversal limit reached")
