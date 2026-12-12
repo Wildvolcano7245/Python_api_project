@@ -322,8 +322,7 @@ def create_request(body: User_Request):
         raise HTTPException(status_code=404,detail="Requester Upi Id not found")
     if Requestee is None:
         raise HTTPException(status_code=404,detail="Requestee Upi Id not found")
-    if Requester["Pin Code"] !=  body.Pin_code_requester:
-        raise HTTPException(status_code=401,detail="Incorrect Pin Code")
+
     new_request = {
         "id": max([request.get("id", 0) for request in Requests], default=0) + 1,
         "Requester": body.Requester_upi_id,
@@ -336,11 +335,9 @@ def create_request(body: User_Request):
     return new_request
 
 
-@app.get("/requests/pending/{upi_id}",tags=["Requests"])
+@app.get("/requests/pending/{upi_id}", tags=["Requests"])
 def view_pending_requests(upi_id: str):
     pending = []
-    if find_user(upi_id) is None:
-        raise HTTPException(status_code=404, detail="User not found")
     for request in Requests:
         if request["Requestee"] == upi_id and request["Status"] == "Pending":
             pending.append(request)
