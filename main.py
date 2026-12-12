@@ -1,6 +1,7 @@
 import os
 import json
 
+from typing import Literal
 from datetime import date, datetime
 from fastapi import Depends,FastAPI, Header , HTTPException
 from pydantic import BaseModel, Field
@@ -344,41 +345,39 @@ def view_pending_requests(upi_id: str):
     return pending
 
 
-@app.post("/requests/action",tags=["Requests"])
-def request_action(id:int,action: str,pin_code:int):
+@app.post("/requests/action", tags=["Requests"])
+def request_action(id: int, action: Literal["accept", "decline"], pin_code: int):
     id_found = False
     for request in Requests:
-        if request["id"]==id:
+        if request["id"] == id:
             id_found = True
             if request["Status"] != "Pending":
-                raise HTTPException(status_code=400,detail="Request already processed")
+                raise HTTPException(status_code=400, detail="Request already processed")
             Requester = find_user(request["Requester"])
             Requestee = find_user(request["Requestee"])
             if Requester is None:
-                raise HTTPException(status_code=400,detail="Requester User Id not found")
+                raise HTTPException(status_code=400, detail="Requester User Id not found")
             if Requestee is None:
-                raise HTTPException(status_code=400,detail="Requestee User Id not found")
+                raise HTTPException(status_code=400, detail="Requestee User Id not found")
             if Requestee["Pin Code"] != pin_code:
-                raise HTTPException(status_code=401,detail="Incorrect Pin Code")
+                raise HTTPException(status_code=401, detail="Incorrect Pin Code")
 
-            if action.lower()=="accept":
+            if action == "accept":
                 spent_today = spending_limit_checker(Requestee)
-                if spent_today+request["Transfer Amount"] >MAX_SPENDING_LIMIT:
-                    raise HTTPException(status_code=400,detail="Spending Limit Exceeded")
-                Transaction_receipt =move_money(Requestee,Requester,request["Transfer Amount"])
-                edit_spending_limit(Requestee,request["Transfer Amount"])
+                if spent_today + request["Transfer Amount"] > MAX_SPENDING_LIMIT:
+                    raise HTTPException(status_code=400, detail="Spending Limit Exceeded")
+                Transaction_receipt = move_money(Requestee, Requester, request["Transfer Amount"])
+                edit_spending_limit(Requestee, request["Transfer Amount"])
                 request["Status"] = "Accepted"
-                save_data(REQUEST_FILE,Requests)
-                save_data(USER_FILE,Users)
+                save_data(REQUEST_FILE, Requests)
+                save_data(USER_FILE, Users)
                 return Transaction_receipt
-            elif action.lower()=="decline":
+            else:  # decline
                 request["Status"] = "Declined"
                 save_data(REQUEST_FILE, Requests)
-                return {"message":"Request Declined"}
-            else:
-                raise HTTPException(status_code=400,detail="Wrong Action")
-    if id_found == False:
-        raise HTTPException(status_code=404,detail="Request Id not found")
+                return {"message": "Request Declined"}
+    if not id_found:
+        raise HTTPException(status_code=404, detail="Request Id not found")
 
 
 # ========== ADMIN ROUTES ==========
