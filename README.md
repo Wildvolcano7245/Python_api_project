@@ -3,11 +3,9 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688)
 ![Storage](https://img.shields.io/badge/Storage-JSON-lightgrey)
-![Purpose](https://img.shields.io/badge/Purpose-Educational-orange)
 
 A FastAPI project that simulates a UPI-style payment system. Users can create accounts, transfer virtual money, request payments and view their transaction history. Admins can deposit funds and reverse transactions.
 
-> **Disclaimer:** This project is for educational purposes only. It does not connect to the real UPI network, and all money is virtual.
 
 ## Table of Contents
 
