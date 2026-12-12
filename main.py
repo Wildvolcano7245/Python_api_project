@@ -323,6 +323,8 @@ def create_request(body: User_Request):
         raise HTTPException(status_code=404,detail="Requester Upi Id not found")
     if Requestee is None:
         raise HTTPException(status_code=404,detail="Requestee Upi Id not found")
+    if Requester["Pin Code"] != body.Pin_code_requester:
+        raise HTTPException(status_code=401, detail="Incorrect Pin Code")
 
     new_request = {
         "id": max([request.get("id", 0) for request in Requests], default=0) + 1,
