@@ -4,7 +4,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688)
 ![Storage](https://img.shields.io/badge/Storage-JSON-lightgrey)
 
-A FastAPI project that simulates a UPI-style payment system. Users can create accounts, transfer virtual money, request payments and view their transaction history. Admins can deposit funds and reverse transactions.
+A FastAPI project that simulates a UPI-style payment system. Users can create accounts, transfer money, request payments and view their transaction history. Admins can deposit funds and reverse transactions.
 
 
 ## Table of Contents
@@ -30,7 +30,7 @@ A FastAPI project that simulates a UPI-style payment system. Users can create ac
 - Change account PIN (maximum two changes per account)
 
 **For admins**
-- Deposit virtual funds into accounts
+- Deposit funds into accounts
 - Reverse transactions
 
 **Under the hood**
@@ -146,7 +146,7 @@ UPI_DATA=/path/to/existing/dir python -m uvicorn main:app --reload
 
 | Method | Endpoint | Description |
 |---|---|---|
-| PATCH | `/users/deposit` | Deposit virtual funds |
+| PATCH | `/users/deposit` | Deposit funds |
 | POST | `/transaction/reverse` | Reverse a transaction |
 
 > Full request and response schemas are available in Swagger UI at `/docs`.
@@ -155,7 +155,7 @@ UPI_DATA=/path/to/existing/dir python -m uvicorn main:app --reload
 
 ### Money transfer
 
-First create two demo accounts and credit the sender with virtual funds using the admin deposit endpoint. Then send a `POST` request to `/transactions/create`:
+First create two demo accounts and credit the sender with funds using the admin deposit endpoint. Then send a `POST` request to `/transactions/create`:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/transactions/create \
@@ -185,7 +185,7 @@ All values above are dummy data.
 **Transfers and requests**
 - Amounts must be positive integers.
 - Self-transfers and self-requests are not allowed.
-- The daily spending limit is **100,000 virtual units**, covering both transfers and accepted payment requests.
+- The daily spending limit is **100,000 units**, covering both transfers and accepted payment requests.
 - Payment requests start as `Pending` and can become `Accepted` or `Declined`.
 
 **Accounts**
