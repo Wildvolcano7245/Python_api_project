@@ -346,7 +346,7 @@ def view_pending_requests(upi_id: str):
 
 
 @app.post("/requests/action", tags=["Requests"])
-def request_action(id: int, action: Literal["accept", "decline"], pin_code: int):
+def request_action(id: int, action: Literal["Accept", "Decline"], pin_code: int):
     id_found = False
     for request in Requests:
         if request["id"] == id:
