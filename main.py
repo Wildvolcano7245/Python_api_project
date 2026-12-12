@@ -341,6 +341,8 @@ def create_request(body: User_Request):
 @app.get("/requests/pending/{upi_id}", tags=["Requests"])
 def view_pending_requests(upi_id: str):
     pending = []
+    if find_user(upi_id) is None:
+        raise HTTPException(status_code=404,detail="upi id not found")
     for request in Requests:
         if request["Requestee"] == upi_id and request["Status"] == "Pending":
             pending.append(request)
