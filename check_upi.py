@@ -1,26 +1,23 @@
 """
-check_upi.py  -  runs the whole test checklist against a RUNNING UPI ID API
-===========================================================================
+check_library.py  -  runs the whole test checklist against a RUNNING Library API
+=================================================================================
 You do NOT need to understand every line of this file. It does by machine what
-you would otherwise do by hand in /docs: send a request, and compare the
-status code (and sometimes the reply) with what we expect.
+the checklist in the guide asks you to do by hand in /docs: send a request, and
+compare the status code (and sometimes the reply) with what we expect.
 
 HOW TO USE IT
-1. Stop the server, delete users.json, transactions.json and requests.json
+    1. Stop the server, delete books.json, members.json and loans.json
        (the script needs a CLEAN start), then start the server again:
-            uvicorn upi_api_fixed:app          (use your own file name)
-2. In a second terminal (once):   pip install requests
-3. Run:                           python check_upi.py
-       To test a server on another port:  python check_upi.py http://127.0.0.1:8010
-4. Every line says PASS or FAIL. To run it again, repeat from step 1.
+            uvicorn main:app
+    2. In a second terminal (once):   pip install requests
+    3. Run:                           python check_library.py
+       To test a server on another port:  python check_library.py http://127.0.0.1:8010
+    4. Every line says PASS or FAIL. To run it again, repeat from step 1.
 
-NOTES
-- Run the script on the same computer as the server, on the same day. The
-      date filters compare against today's date, and the daily spending limit
-      and the one-reversal-per-day rule depend on it too.
-- The restart test cannot be automated here. Do it by hand at the end:
-      stop the server, start it again, and call GET /transactions/query and
-      GET /user/balance. The data must still be there.
+
+
+The restart test cannot be automated here. Do it by hand at the end:
+stop the server, start it again, and call GET /books and GET /loans.
 """
 import sys
 from datetime import date, timedelta
