@@ -6,19 +6,19 @@ you would otherwise do by hand in /docs: send a request, and compare the
 status code (and sometimes the reply) with what we expect.
 
 HOW TO USE IT
-    1. Stop the server, delete users.json, transactions.json and requests.json
+1. Stop the server, delete users.json, transactions.json and requests.json
        (the script needs a CLEAN start), then start the server again:
             uvicorn upi_api_fixed:app          (use your own file name)
-    2. In a second terminal (once):   pip install requests
-    3. Run:                           python check_upi.py
+2. In a second terminal (once):   pip install requests
+3. Run:                           python check_upi.py
        To test a server on another port:  python check_upi.py http://127.0.0.1:8010
-    4. Every line says PASS or FAIL. To run it again, repeat from step 1.
+4. Every line says PASS or FAIL. To run it again, repeat from step 1.
 
 NOTES
-    - Run the script on the same computer as the server, on the same day. The
+- Run the script on the same computer as the server, on the same day. The
       date filters compare against today's date, and the daily spending limit
       and the one-reversal-per-day rule depend on it too.
-    - The restart test cannot be automated here. Do it by hand at the end:
+- The restart test cannot be automated here. Do it by hand at the end:
       stop the server, start it again, and call GET /transactions/query and
       GET /user/balance. The data must still be there.
 """
@@ -91,13 +91,13 @@ def limit(upi_id, pin):
 
 
 def pay(sender, receiver, amount, pin):
-    return post("/transactions/create", {"From_upi_id": sender, "To_upi_id": receiver,
-                                         "Transfer_amount": amount, "Pin_code_sender": pin})
+    return post("/transactions/process", {"From_upi_id": sender, "To_upi_id": receiver,
+                                          "Transfer_amount": amount, "Pin_code_sender": pin})
 
 
 def ask(requester, requestee, amount, pin):
-    return post("/request", {"Requester_upi_id": requester, "Requestee_upi_id": requestee,
-                             "Transfer_amount": amount, "Pin_code_requester": pin})
+    return post("/requests/process", {"Requester_upi_id": requester, "Requestee_upi_id": requestee,
+                                      "Transfer_amount": amount, "Pin_code_requester": pin})
 
 
 def act(request_id, action, pin):
@@ -148,7 +148,7 @@ check("GET /about", get("/about"), 200, lambda d: "About" in d)
 check("GET /docs opens", get("/docs"), 200)
 check("openapi lists all 14 routes", get("/openapi.json"), 200, lambda d: len(d["paths"]) == 14)
 check("unknown path -> 404", get("/nothing-here"), 404)
-check("GET on a POST-only route -> 405", get("/transactions/create"), 405)
+check("GET on a POST-only route -> 405", get("/transactions/process"), 405)
 check("DELETE on /health -> 405", delete("/health"), 405)
 
 print("\n--- 2. Creating users ---")
@@ -216,11 +216,11 @@ check("amount 0 -> 422", pay(NNP, DA, 0, 1234), 422)
 check("amount above 999999 -> 422", pay(NNP, DA, 1000000, 1234), 422)
 check("pin with 3 digits -> 422", pay(NNP, DA, 10, 123), 422)
 check("amount as text -> 422",
-      post("/transactions/create", {"From_upi_id": NNP, "To_upi_id": DA, "Transfer_amount": "abc",
-                                    "Pin_code_sender": 1234}), 422)
+      post("/transactions/process", {"From_upi_id": NNP, "To_upi_id": DA, "Transfer_amount": "abc",
+                                     "Pin_code_sender": 1234}), 422)
 check("a field missing -> 422",
-      post("/transactions/create", {"From_upi_id": NNP, "To_upi_id": DA, "Pin_code_sender": 1234}), 422)
-check("empty body -> 422", post("/transactions/create", {}), 422)
+      post("/transactions/process", {"From_upi_id": NNP, "To_upi_id": DA, "Pin_code_sender": 1234}), 422)
+check("empty body -> 422", post("/transactions/process", {}), 422)
 check("Upi id longer than 20 characters -> 422", pay(NNP, "a" * 21, 10, 1234), 422)
 check("Upi ids are case sensitive -> 404", pay("NNP@IIITB", DA, 10, 1234), 404)
 check("balances did not change after the failed sends", balance(NNP, 1234), 200,
@@ -250,33 +250,33 @@ check("wrong requester pin -> 401", ask(MEERA, DA, 200, 1111), 401)
 check("request of 0 -> 422", ask(MEERA, DA, 0, 4321), 422)
 check("request above 999999 -> 422", ask(MEERA, DA, 1000000, 4321), 422)
 check("request with a 3 digit pin -> 422", ask(MEERA, DA, 200, 123), 422)
-check("da sees 1 pending request", get("/request/pending/" + DA), 200,
+check("da sees 1 pending request", get("/requests/pending/" + DA), 200,
       lambda d: len(d) == 1 and d[0]["id"] == 1)
-check("the pending request holds the right details", get("/request/pending/" + DA), 200,
+check("the pending request holds the right details", get("/requests/pending/" + DA), 200,
       lambda d: d[0]["Requester"] == MEERA and d[0]["Requestee"] == DA
       and d[0]["Transfer Amount"] == 200 and d[0]["Status"] == "Pending")
-check("meera has no pending requests (empty list)", get("/request/pending/" + MEERA), 200,
+check("meera has no pending requests (empty list)", get("/requests/pending/" + MEERA), 200,
       lambda d: d == [])
-check("pending for an unknown user -> 404", get("/request/pending/ghost@iiitb"), 404)
-check("accept with a wrong pin -> 401", act(1, "accept", 1111), 401)
-check("an invalid action -> 400", act(1, "dance", 5678), 400)
-check("unknown request id -> 404", act(99, "accept", 5678), 404)
+check("pending for an unknown user -> 404", get("/requests/pending/ghost@iiitb"), 404)
+check("accept with a wrong pin -> 401", act(1, "Accept", 1111), 401)
+check("an invalid action -> 422", act(1, "dance", 5678), 422)
+check("unknown request id -> 404", act(99, "Accept", 5678), 404)
 check("action missing -> 422", post("/requests/action", params={"id": 1, "pin_code": 5678}), 422)
-check("request id that is not a number -> 422", act("abc", "accept", 5678), 422)
+check("request id that is not a number -> 422", act("abc", "Accept", 5678), 422)
 check("meera makes a second request (100)", ask(MEERA, DA, 100, 4321), 200, lambda d: d["id"] == 2)
-check("da declines request 2", act(2, "decline", 5678), 200, lambda d: d["message"] == "Request Declined")
+check("da declines request 2", act(2, "Decline", 5678), 200, lambda d: d["message"] == "Request Declined")
 check("declining moved no money: da still has 120000", balance(DA, 5678), 200,
       lambda d: d["Account Balance"] == 120000)
-check("declining request 2 again -> 400", act(2, "decline", 5678), 400)
+check("declining request 2 again -> 400", act(2, "Decline", 5678), 400)
 check("meera asks nnp for 10 (request 3)", ask(MEERA, NNP, 10, 4321), 200, lambda d: d["id"] == 3)
-check("nnp cannot accept: spending limit reached -> 400", act(3, "accept", 1234), 400)
-check("request 3 is still pending after the failure", get("/request/pending/" + NNP), 200,
+check("nnp cannot accept: spending limit reached -> 400", act(3, "Accept", 1234), 400)
+check("request 3 is still pending after the failure", get("/requests/pending/" + NNP), 200,
       lambda d: len(d) == 1 and d[0]["id"] == 3)
-check("nnp declines request 3", act(3, "decline", 1234), 200)
-check("da accepts request 1", act(1, "accept", 5678), 200,
+check("nnp declines request 3", act(3, "Decline", 1234), 200)
+check("da accepts request 1", act(1, "Accept", 5678), 200,
       lambda d: d["id"] == 3 and d["Sender Upi Id"] == DA and d["Receiver Upi Id"] == MEERA
       and d["Transfer Amount"] == 200)
-check("accepting request 1 again -> 400", act(1, "accept", 5678), 400)
+check("accepting request 1 again -> 400", act(1, "Accept", 5678), 400)
 check("meera now has 5200", balance(MEERA, 4321), 200, lambda d: d["Account Balance"] == 5200)
 check("accepting counted towards da's spending limit", limit(DA, 5678), 200,
       lambda d: d["Amount Spent Today"] == 200 and d["Remaining Limit"] == 99800)
@@ -326,15 +326,15 @@ check("Date_after that is not a date -> 400",
       get("/transactions/query", params={"Date_after": "31-12-2026"}), 400)
 
 print("\n--- 9. Admin reversal (one per day) ---")
-check("reverse without a role -> 401", post("/transaction/reverse", params={"transaction_id": 1}), 401)
-check("reverse as User -> 403", post("/transaction/reverse", headers=USR, params={"transaction_id": 1}), 403)
+check("reverse without a role -> 401", post("/transactiona/reverse", params={"transaction_id": 1}), 401)
+check("reverse as User -> 403", post("/transactiona/reverse", headers=USR, params={"transaction_id": 1}), 403)
 check("reverse an unknown transaction -> 404",
-      post("/transaction/reverse", headers=ADMIN, params={"transaction_id": 99}), 404)
+      post("/transactiona/reverse", headers=ADMIN, params={"transaction_id": 99}), 404)
 check("reverse with the role 'admin' in lowercase -> 401",
-      post("/transaction/reverse", headers={"X-Role": "admin"}, params={"transaction_id": 1}), 401)
-check("reverse without a transaction_id -> 422", post("/transaction/reverse", headers=ADMIN), 422)
+      post("/transactiona/reverse", headers={"X-Role": "admin"}, params={"transaction_id": 1}), 401)
+check("reverse without a transaction_id -> 422", post("/transactiona/reverse", headers=ADMIN), 422)
 check("admin reverses transaction 1 (500 from nnp to da)",
-      post("/transaction/reverse", headers=ADMIN, params={"transaction_id": 1}), 200,
+      post("/transactiona/reverse", headers=ADMIN, params={"transaction_id": 1}), 200,
       lambda d: d["id"] == 4 and d["Is Reversal"] is True and d["Sender Upi Id"] == DA
       and d["Receiver Upi Id"] == NNP and d["Transfer Amount"] == 500 and "#1" in d["Comment"])
 check("nnp got the 500 back", balance(NNP, 1234), 200, lambda d: d["Account Balance"] == 120500)
@@ -342,9 +342,9 @@ check("da gave the 500 back", balance(DA, 5678), 200, lambda d: d["Account Balan
 check("the reversal also gave nnp 500 of the daily limit back", limit(NNP, 1234), 200,
       lambda d: d["Amount Spent Today"] == 99500 and d["Remaining Limit"] == 500)
 check("a second reversal today -> 400 (daily limit)",
-      post("/transaction/reverse", headers=ADMIN, params={"transaction_id": 2}), 400)
+      post("/transactiona/reverse", headers=ADMIN, params={"transaction_id": 2}), 400)
 check("reversing transaction 1 again -> 400",
-      post("/transaction/reverse", headers=ADMIN, params={"transaction_id": 1}), 400)
+      post("/transactiona/reverse", headers=ADMIN, params={"transaction_id": 1}), 400)
 check("the reversal shows up in the transaction list", get("/transactions/query"), 200,
       lambda d: len(d) == 4)
 
@@ -367,7 +367,7 @@ print("\n--- 11. Deleting users ---")
 temp = {"Name": "Temp User", "phone_number": 9000000001, "Upi_id": "temp@iiitb", "Pin_code": 1111}
 check("create a temporary user", post("/user/create", temp), 200)
 check("temp asks da for 50", ask("temp@iiitb", DA, 50, 1111), 200, lambda d: d["id"] == 4)
-check("da sees that pending request", get("/request/pending/" + DA), 200, lambda d: len(d) == 1)
+check("da sees that pending request", get("/requests/pending/" + DA), 200, lambda d: len(d) == 1)
 check("delete an unknown user -> 404",
       delete("/user/delete", params={"upi_id": "ghost@iiitb", "phone_number": 9000000001, "pin_code": 1111}), 404)
 check("delete with a wrong phone number -> 401",
@@ -379,7 +379,7 @@ check("delete meera while she has money -> 409",
 check("delete temp (balance 0)",
       delete("/user/delete", params={"upi_id": "temp@iiitb", "phone_number": 9000000001, "pin_code": 1111}), 200)
 check("temp is gone", balance("temp@iiitb", 1111), 404)
-check("temp's pending request to da was declined", get("/request/pending/" + DA), 200, lambda d: d == [])
+check("temp's pending request to da was declined", get("/requests/pending/" + DA), 200, lambda d: d == [])
 check("the same Upi id and phone can be used again after deletion", post("/user/create", temp), 200)
 check("delete with a parameter missing -> 422", delete("/user/delete", params={"upi_id": "temp@iiitb"}), 422)
 check("delete with a phone number that is not a number -> 422",
@@ -415,17 +415,17 @@ check("a payment of exactly 100000 works", pay("rich@iiitb", DA, 100000, 2222), 
 check("limit is now used up", limit("rich@iiitb", 2222), 200, lambda d: d["Remaining Limit"] == 0)
 check("rich still has 50000", balance("rich@iiitb", 2222), 200, lambda d: d["Account Balance"] == 50000)
 
-print("\n--- 15. Requests: not enough money, and upper/lower case actions ---")
+print("\n--- 15. Requests: not enough money, and valid actions ---")
 poor = {"Name": "Poor Person", "phone_number": 9000000007, "Upi_id": "poor@iiitb", "Pin_code": 3579}
 check("create poor", post("/user/create", poor), 200)
 check("da asks poor for 100", ask(DA, "poor@iiitb", 100, 5678), 200, lambda d: d["id"] == 5)
-check("poor accepts ('ACCEPT' in capitals) but has no money -> 400", act(5, "ACCEPT", 3579), 400)
-check("the request is still pending", get("/request/pending/poor@iiitb"), 200,
+check("poor accepts ('Accept') but has no money -> 400", act(5, "Accept", 3579), 400)
+check("the request is still pending", get("/requests/pending/poor@iiitb"), 200,
       lambda d: len(d) == 1 and d[0]["id"] == 5 and d[0]["Status"] == "Pending")
-check("poor declines ('Decline' in mixed case)", act(5, "Decline", 3579), 200)
+check("poor declines ('Decline')", act(5, "Decline", 3579), 200)
 check("da asks poor for 100 again", ask(DA, "poor@iiitb", 100, 5678), 200, lambda d: d["id"] == 6)
 check("admin gives poor 100", deposit("poor@iiitb", 100, ADMIN), 200)
-check("poor accepts ('Accept' in mixed case)", act(6, "Accept", 3579), 200,
+check("poor accepts ('Accept')", act(6, "Accept", 3579), 200,
       lambda d: d["id"] == 7 and d["Sender Upi Id"] == "poor@iiitb" and d["Receiver Upi Id"] == DA)
 check("poor has 0 and 100 counted as spending", limit("poor@iiitb", 3579), 200,
       lambda d: d["Amount Spent Today"] == 100 and d["Remaining Limit"] == 99900)
