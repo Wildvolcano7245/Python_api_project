@@ -1,5 +1,25 @@
 # UPI ID API
+
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-API-009688)
+![Storage](https://img.shields.io/badge/Storage-JSON-lightgrey)
+![Purpose](https://img.shields.io/badge/Purpose-Educational-orange)
+
 A FastAPI project that simulates a UPI-style payment system. Users can create accounts, transfer virtual money, request payments and view their transaction history. Admins can deposit funds and reverse transactions.
+
+> **Disclaimer:** This project is for educational purposes only. It does not connect to the real UPI network, and all money is virtual.
+
+## Table of Contents
+
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [API Reference](#api-reference)
+- [Usage Example](#usage-example)
+- [Business Rules](#business-rules)
+- [Limitations](#limitations)
+- [Future Scope](#future-scope)
 
 ## Features
 
@@ -25,9 +45,9 @@ A FastAPI project that simulates a UPI-style payment system. Users can create ac
 | Component | Purpose |
 |---|---|
 | Python 3.10+ | Language |
-| [FastAPI] API framework and interactive documentation |
-| [Pydantic] Request validation |
-| [Uvicorn]Local ASGI server |
+| [FastAPI](https://fastapi.tiangolo.com/) | API framework and interactive documentation |
+| [Pydantic](https://docs.pydantic.dev/) | Request validation |
+| [Uvicorn](https://www.uvicorn.org/) | Local ASGI server |
 | JSON files | Data storage |
 
 ## Project Structure
@@ -48,6 +68,14 @@ On first startup, the API automatically creates `users.json`, `transactions.json
 ### Prerequisites
 
 - Python 3.10 or newer
+- Git
+
+### Installation
+
+```bash
+git clone https://github.com/Wildvolcano7245/Python_api_project.git
+cd Python_api_project
+```
 
 Create and activate a virtual environment:
 
@@ -142,6 +170,7 @@ curl -X POST http://127.0.0.1:8000/transactions/create \
   }'
 ```
 
+All values above are dummy data.
 
 **On success:** the sender's balance decreases, the receiver's balance increases and a transaction receipt is recorded.
 
@@ -158,7 +187,7 @@ curl -X POST http://127.0.0.1:8000/transactions/create \
 **Transfers and requests**
 - Amounts must be positive integers.
 - Self-transfers and self-requests are not allowed.
-- The daily spending limit is **100,000**, covering both transfers and accepted payment requests.
+- The daily spending limit is **100,000 virtual units**, covering both transfers and accepted payment requests.
 - Payment requests start as `Pending` and can become `Accepted` or `Declined`.
 
 **Accounts**
