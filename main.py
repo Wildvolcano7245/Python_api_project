@@ -28,13 +28,11 @@ STARTER_USERS =[
 
 # load and save functions
 
-
 def save_data(path,data):
     temp_path = path + ".tmp"
     with open(temp_path,"w",encoding="utf-8") as file:
         json.dump(data,file,indent=2,ensure_ascii=False)
     os.replace(temp_path,path)
-
 
 def load_data(path,starter):
     if not os.path.exists(path):
@@ -52,7 +50,6 @@ Users = load_data(USER_FILE,STARTER_USERS)
 Transactions = load_data(TRANSACTIONS_FILE,[])
 Requests = load_data(REQUEST_FILE,[])
 
-
 # ========== MODELS ==========
 
 class User(BaseModel):
@@ -61,13 +58,11 @@ class User(BaseModel):
     Upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id"])
     Pin_code: int = Field(ge =1000,le=999999,examples=[123456])
 
-
 class User_transaction(BaseModel):
     From_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     To_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     Transfer_amount: int= Field(gt=0,le=999999,examples=[1])
     Pin_code_sender: int= Field(ge=1000,le=999999,examples=[1234])
-
 
 class Transaction_query(BaseModel):
     upi_id1: str |None = Field(default=None)
@@ -77,18 +72,15 @@ class Transaction_query(BaseModel):
     Date_before:str|None=Field(default=None)
     Date_after:str|None = Field(default=None)
 
-
 class User_Request(BaseModel):
     Requester_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     Requestee_upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     Transfer_amount: int= Field(gt=0,le=999999,examples=[1])
     Pin_code_requester: int= Field(ge=1000,le=999999,examples=[1234])
 
-
 class Admin_transaction(BaseModel):
     upi_id: str = Field(min_length=1,max_length=20,examples=["upi_id@iiitb"])
     Transfer_amount:int = Field(gt=0,le=999999,examples=[1])
-
 
 # ========== HELPER FUNCTIONS ==========
 
@@ -98,13 +90,11 @@ def check_role(x_role,allowed):
     if x_role not in allowed:
         raise HTTPException(status_code=403,detail="The role '"+ x_role+"' is not allowed to do this")
 
-
 def find_user(upi_id):
     for user in Users:
         if user["Upi id"] == upi_id:
             return user
     return None
-
 
 def spending_limit_checker(user):
     Date_today=date.today().isoformat()
@@ -114,10 +104,8 @@ def spending_limit_checker(user):
     save_data(USER_FILE,Users)
     return user.get("Amount Spent Today",0)
 
-
 def edit_spending_limit(sender,Transfer_amount):
     sender["Amount Spent Today"] =sender.get("Amount Spent Today",0)+ Transfer_amount
-
 
 def move_money(sender,receiver,Transfer_amount):
     #move the money
@@ -139,18 +127,15 @@ def move_money(sender,receiver,Transfer_amount):
     save_data(TRANSACTIONS_FILE, Transactions)
     return new_transaction
 
-
 # ========== SYSTEM ROUTES ==========
 
 @app.get("/health",tags=["system"], summary="server integrity")
 def system_health():
     return {"status":"ok"}
 
-
 @app.get("/about",tags=["system"],summary="About the API")
 def about_app():
     return {"About":"UPI ID API: create users, send and request money, query transactions, admin deposits and reversals"}
-
 
 # ========== USER ROUTES ==========
 
@@ -177,7 +162,6 @@ def user_create(body:User):
     save_data(USER_FILE,Users)
     return {"message" : f"User with name {body.Name} and Upi id {body.Upi_id} created"}
 
-
 @app.get("/user/balance",tags=["Users"])
 def Account_balance(upi_id: str,pincode:int):
     user = find_user(upi_id)
@@ -186,7 +170,6 @@ def Account_balance(upi_id: str,pincode:int):
     if user["Pin Code"] != pincode:
         raise HTTPException(status_code=401,detail="Incorrect Pin Code")
     return {"Account Balance":user["Account Balance"]}
-
 
 @app.get("/user/limit",tags=["Users"])
 def Limit_checker(upi_id:str,pincode:int):
@@ -198,7 +181,6 @@ def Limit_checker(upi_id:str,pincode:int):
     spending_limit =spending_limit_checker(user)
     return {"Amount Spent Today": spending_limit,
             "Remaining Limit": MAX_SPENDING_LIMIT-spending_limit}
-
 
 @app.patch("/user/pin",tags=["Users"])
 def change_pin(upi_id: str, phone_number: int, old_pin: int, new_pin: int):
@@ -220,7 +202,6 @@ def change_pin(upi_id: str, phone_number: int, old_pin: int, new_pin: int):
     save_data(USER_FILE, Users)
     return {"message": "Pin code changed successfully"}
 
-
 @app.delete("/user/delete",tags=["Users"])
 def delete_user(upi_id: str, phone_number: int, pin_code: int):
     user = find_user(upi_id)
@@ -239,7 +220,6 @@ def delete_user(upi_id: str, phone_number: int, pin_code: int):
     Users.remove(user)
     save_data(USER_FILE, Users)
     return {"message": "User deleted successfully"}
-
 
 # ========== TRANSACTION ROUTES ==========
 
@@ -267,7 +247,6 @@ def transaction(body:User_transaction):
     edit_spending_limit(sender,body.Transfer_amount)
     save_data(USER_FILE, Users)
     return new_tx
-
 
 @app.get("/transactions/query", tags=["Transactions"])
 def query_transactions(body: Transaction_query = Depends()):
@@ -309,7 +288,6 @@ def query_transactions(body: Transaction_query = Depends()):
 
     return results
 
-
 # ========== REQUEST ROUTES ==========
 
 @app.post("/requests/process",tags=["Requests"])
@@ -337,7 +315,6 @@ def create_request(body: User_Request):
     save_data(REQUEST_FILE, Requests)
     return new_request
 
-
 @app.get("/requests/pending/{upi_id}", tags=["Requests"])
 def view_pending_requests(upi_id: str):
     pending = []
@@ -347,7 +324,6 @@ def view_pending_requests(upi_id: str):
         if request["Requestee"] == upi_id and request["Status"] == "Pending":
             pending.append(request)
     return pending
-
 
 @app.post("/requests/action", tags=["Requests"])
 def request_action(id: int, action: Literal["Accept", "Decline"], pin_code: int):
@@ -383,7 +359,6 @@ def request_action(id: int, action: Literal["Accept", "Decline"], pin_code: int)
     if not id_found:
         raise HTTPException(status_code=404, detail="Request Id not found")
 
-
 # ========== ADMIN ROUTES ==========
 
 @app.patch("/users/deposit",tags=["Admin"])
@@ -398,7 +373,6 @@ def deposit(body:Admin_transaction,x_role: str | None = Header(default=None)):
         "message": f"Deposited {body.Transfer_amount} to {body.upi_id}",
         "Account Balance": receiver["Account Balance"]
     }
-
 
 @app.post("/transactions/reverse", tags=["Admin"])
 def reverse_transaction(transaction_id: int, x_role: str | None = Header(default=None)):
