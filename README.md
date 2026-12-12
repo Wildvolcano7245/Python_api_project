@@ -131,15 +131,15 @@ UPI_DATA=/path/to/existing/dir python -m uvicorn main:app --reload
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/transactions/create` | Transfer money |
+| POST | `/transactions/process` | Transfer money |
 | GET | `/transactions/query` | Filter transactions by UPI ID, amount and date |
 
 ### Payment Requests
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/request` | Create a payment request |
-| GET | `/request/pending/{upi_id}` | View pending incoming requests |
+| POST | `/requests` | Create a payment request |
+| GET | `/requests/pending/{upi_id}` | View pending incoming requests |
 | POST | `/requests/action` | Accept or decline a request |
 
 ### Admin
