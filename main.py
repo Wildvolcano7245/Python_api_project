@@ -400,7 +400,7 @@ def deposit(body:Admin_transaction,x_role: str | None = Header(default=None)):
     }
 
 
-@app.post("/transactiona/reverse", tags=["Admin"])
+@app.post("/transactions/reverse", tags=["Admin"])
 def reverse_transaction(transaction_id: int, x_role: str | None = Header(default=None)):
     check_role(x_role, ("Admin",))
 
