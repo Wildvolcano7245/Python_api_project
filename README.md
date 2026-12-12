@@ -203,13 +203,11 @@ All values above are dummy data.
 
 ## Limitations
 
-This is a learning project, so some things are intentionally simple:
 
 - The `X-Role` header is a demo check, **not real authentication**. Anyone can send it.
 - Data is stored in plain JSON files, which are not suitable for concurrent or production use.
 - There is no real payment processing, encryption or audit logging.
 
-Do not use real phone numbers, PINs or financial data with this project.
 
 ## Future Scope
 
