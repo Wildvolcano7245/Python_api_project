@@ -242,7 +242,7 @@ def delete_user(upi_id: str, phone_number: int, pin_code: int):
 
 # ========== TRANSACTION ROUTES ==========
 
-@app.post("/transactions/create",tags=["Transactions"])
+@app.post("/transactions/process",tags=["Transactions"])
 def transaction(body:User_transaction):
     if body.From_upi_id == body.To_upi_id:
         raise HTTPException(status_code=400,detail = "cannot transfer money to yourself")
@@ -311,7 +311,7 @@ def query_transactions(body: Transaction_query = Depends()):
 
 # ========== REQUEST ROUTES ==========
 
-@app.post("/request",tags=["Requests"])
+@app.post("/requests/process",tags=["Requests"])
 def create_request(body: User_Request):
     if body.Requester_upi_id == body.Requestee_upi_id:
         raise HTTPException(status_code=400,detail="Requester and Requestee cannot be the same")
@@ -336,7 +336,7 @@ def create_request(body: User_Request):
     return new_request
 
 
-@app.get("/request/pending/{upi_id}",tags=["Requests"])
+@app.get("/requests/pending/{upi_id}",tags=["Requests"])
 def view_pending_requests(upi_id: str):
     pending = []
     if find_user(upi_id) is None:
@@ -400,7 +400,7 @@ def deposit(body:Admin_transaction,x_role: str | None = Header(default=None)):
     }
 
 
-@app.post("/transaction/reverse", tags=["Admin"])
+@app.post("/transactiona/reverse", tags=["Admin"])
 def reverse_transaction(transaction_id: int, x_role: str | None = Header(default=None)):
     check_role(x_role, ("Admin",))
 
