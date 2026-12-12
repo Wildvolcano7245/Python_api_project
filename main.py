@@ -362,7 +362,7 @@ def request_action(id: int, action: Literal["Accept", "Decline"], pin_code: int)
             if Requestee["Pin Code"] != pin_code:
                 raise HTTPException(status_code=401, detail="Incorrect Pin Code")
 
-            if action == "accept":
+            if action == "Accept":
                 spent_today = spending_limit_checker(Requestee)
                 if spent_today + request["Transfer Amount"] > MAX_SPENDING_LIMIT:
                     raise HTTPException(status_code=400, detail="Spending Limit Exceeded")
