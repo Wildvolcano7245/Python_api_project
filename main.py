@@ -367,6 +367,8 @@ def deposit(body:Admin_transaction,x_role: str | None = Header(default=None)):
     receiver = find_user(body.upi_id)
     if receiver is None:
         raise HTTPException(status_code = 404,detail="User Not Found")
+    if body.Transfer_amount <=0:
+        raise HTTPException(status_code=400,detail="Amount cannot be negative")
     receiver["Account Balance"] += body.Transfer_amount
     save_data(USER_FILE,Users)
     return {
