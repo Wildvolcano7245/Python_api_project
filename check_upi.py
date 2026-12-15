@@ -1,23 +1,21 @@
 """
-check_library.py  -  runs the whole test checklist against a RUNNING Library API
-=================================================================================
+check_upi.py  -  runs the whole test checklist against a RUNNING UPI ID API
+===========================================================================
 You do NOT need to understand every line of this file. It does by machine what
 the checklist in the guide asks you to do by hand in /docs: send a request, and
 compare the status code (and sometimes the reply) with what we expect.
 
 HOW TO USE IT
-    1. Stop the server, delete books.json, members.json and loans.json
+    1. Stop the server, delete users.json, transactions.json and requests.json
        (the script needs a CLEAN start), then start the server again:
             uvicorn main:app
     2. In a second terminal (once):   pip install requests
-    3. Run:                           python check_library.py
-       To test a server on another port:  python check_library.py http://127.0.0.1:8010
+    3. Run:                           python check_upi.py
+       To test a server on another port:  python check_upi.py http://127.0.0.1:8010
     4. Every line says PASS or FAIL. To run it again, repeat from step 1.
 
-
-
 The restart test cannot be automated here. Do it by hand at the end:
-stop the server, start it again, and call GET /books and GET /loans.
+stop the server, start it again, and call GET /transactions/query and GET /user/balance.
 """
 import sys
 from datetime import date, timedelta
@@ -323,15 +321,15 @@ check("Date_after that is not a date -> 400",
       get("/transactions/query", params={"Date_after": "31-12-2026"}), 400)
 
 print("\n--- 9. Admin reversal (one per day) ---")
-check("reverse without a role -> 401", post("/transactiona/reverse", params={"transaction_id": 1}), 401)
-check("reverse as User -> 403", post("/transactiona/reverse", headers=USR, params={"transaction_id": 1}), 403)
+check("reverse without a role -> 401", post("/transactions/reverse", params={"transaction_id": 1}), 401)
+check("reverse as User -> 403", post("/transactions/reverse", headers=USR, params={"transaction_id": 1}), 403)
 check("reverse an unknown transaction -> 404",
-      post("/transactiona/reverse", headers=ADMIN, params={"transaction_id": 99}), 404)
+      post("/transactions/reverse", headers=ADMIN, params={"transaction_id": 99}), 404)
 check("reverse with the role 'admin' in lowercase -> 401",
-      post("/transactiona/reverse", headers={"X-Role": "admin"}, params={"transaction_id": 1}), 401)
-check("reverse without a transaction_id -> 422", post("/transactiona/reverse", headers=ADMIN), 422)
+      post("/transactions/reverse", headers={"X-Role": "admin"}, params={"transaction_id": 1}), 401)
+check("reverse without a transaction_id -> 422", post("/transactions/reverse", headers=ADMIN), 422)
 check("admin reverses transaction 1 (500 from nnp to da)",
-      post("/transactiona/reverse", headers=ADMIN, params={"transaction_id": 1}), 200,
+      post("/transactions/reverse", headers=ADMIN, params={"transaction_id": 1}), 200,
       lambda d: d["id"] == 4 and d["Is Reversal"] is True and d["Sender Upi Id"] == DA
       and d["Receiver Upi Id"] == NNP and d["Transfer Amount"] == 500 and "#1" in d["Comment"])
 check("nnp got the 500 back", balance(NNP, 1234), 200, lambda d: d["Account Balance"] == 120500)
@@ -339,9 +337,9 @@ check("da gave the 500 back", balance(DA, 5678), 200, lambda d: d["Account Balan
 check("the reversal also gave nnp 500 of the daily limit back", limit(NNP, 1234), 200,
       lambda d: d["Amount Spent Today"] == 99500 and d["Remaining Limit"] == 500)
 check("a second reversal today -> 400 (daily limit)",
-      post("/transactiona/reverse", headers=ADMIN, params={"transaction_id": 2}), 400)
+      post("/transactions/reverse", headers=ADMIN, params={"transaction_id": 2}), 400)
 check("reversing transaction 1 again -> 400",
-      post("/transactiona/reverse", headers=ADMIN, params={"transaction_id": 1}), 400)
+      post("/transactions/reverse", headers=ADMIN, params={"transaction_id": 1}), 400)
 check("the reversal shows up in the transaction list", get("/transactions/query"), 200,
       lambda d: len(d) == 4)
 
